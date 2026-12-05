@@ -14,8 +14,6 @@ from telegram.ext import (
     ContextTypes,
     filters,
 )
-from google import genai
-from google.genai import types
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -23,7 +21,7 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. কনফিগারেশন (Bot Token, Gemini API Key ও Render সার্ভার)
+# ১. কনফিগারেশন (প্রাইম ট্রেডার, টোকেন, Gemini Key ও সার্ভার লিংক)
 # =====================================================================
 PRIMARY_BOT_TOKEN = "9266779435:AAEioo3HleKRlzSmkHUAf7SvW9ufk7p3oWg"
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
@@ -91,40 +89,62 @@ def keep_server_awake() -> None:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 logging.info(f"[KEEP-ALIVE] {ping_url} -> {resp.status}")
         except Exception as e:
-            logging.warning(f"[KEEP-ALIVE] Ping skipped/failed: {e}")
+            logging.warning(f"[KEEP-ALIVE] Ping warning: {e}")
         time.sleep(KEEP_ALIVE_INTERVAL)
 
 
 # =====================================================================
-# ৩. টোকেন ও Webhook যাচাই
+# ৩. Gemini AI নিরাপদ কল ফাংশন
 # =====================================================================
-def verify_and_prepare_bot(token: str) -> tuple[bool, str]:
+def generate_ai_reply(prompt_text: str) -> str:
     try:
-        get_me_url = f"https://api.telegram.org/bot{token}/getMe"
-        with urllib.request.urlopen(get_me_url, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        if not data.get("ok"):
-            return False, f"Invalid token response: {data}"
-        username = data.get("result", {}).get("username", "unknown")
-    except Exception as e:
-        return False, f"getMe failed: {e}"
+        from google import genai
+        from google.genai import types
 
-    try:
-        del_wh_url = (
-            f"https://api.telegram.org/bot{token}/deleteWebhook?drop_pending_updates=true"
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt_text,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0.7,
+            ),
         )
-        with urllib.request.urlopen(del_wh_url, timeout=10) as resp:
-            wh_data = json.loads(resp.read().decode("utf-8"))
-        logging.info(f"[WEBHOOK] deleteWebhook -> {wh_data}")
+        if response and getattr(response, "text", None):
+            return response.text.strip()
+        return f"আমি {BRAND_NAME} AI সাপোর্ট। অনুগ্রহ করে আপনার প্রশ্নটি আরেকটু পরিষ্কার করে লিখুন।"
     except Exception as e:
-        logging.warning(f"[WEBHOOK] deleteWebhook warning: {e}")
-
-    return True, username
+        logging.error(f"[GEMINI ERROR] {e}")
+        return (
+            f"স্বাগতম {BRAND_NAME}-এ! বর্তমানে AI সার্ভার সংযোগে সাময়িক সমস্যা হচ্ছে, "
+            f"তবে আপনি নিচের বাটনগুলো থেকে অ্যাকাউন্ট ক্রিয়েট, VIP সুবিধা ও সাপোর্ট তথ্য দেখতে পারেন।"
+        )
 
 
 # =====================================================================
-# ৪. বট মেনু ও রেসপন্স হ্যান্ডলার
+# ৪. টেলিগ্রাম বট যাচাই ও হ্যান্ডলারসমূহ
 # =====================================================================
+def verify_telegram_token(token: str) -> tuple[bool, str]:
+    try:
+        url = f"https://api.telegram.org/bot{token}/getMe"
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if data.get("ok"):
+            return True, data.get("result", {}).get("username", "bot")
+        return False, f"Token rejected: {data}"
+    except Exception as e:
+        return False, f"Token check error: {e}"
+
+
+def clear_webhook(token: str) -> None:
+    try:
+        url = f"https://api.telegram.org/bot{token}/deleteWebhook?drop_pending_updates=true"
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            logging.info(f"[WEBHOOK CLEARED] {resp.read().decode('utf-8')}")
+    except Exception as e:
+        logging.warning(f"[WEBHOOK WARNING] {e}")
+
+
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [
@@ -144,19 +164,6 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(keyboard)
 
 
-async def send_safe_reply(
-    target_message, text: str, reply_markup: InlineKeyboardMarkup
-) -> None:
-    try:
-        await target_message.reply_text(
-            text, reply_markup=reply_markup, parse_mode="Markdown"
-        )
-    except Exception:
-        # Markdown-এ কোনো চিহ্নে সমস্যা হলে সাধারণ টেক্সটে পাঠাবে
-        plain_text = text.replace("**", "").replace("*", "")
-        await target_message.reply_text(plain_text, reply_markup=reply_markup)
-
-
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
         return
@@ -171,7 +178,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         f"• ✅ VIP গ্রুপে যুক্ত হওয়ার সহজ প্রক্রিয়া ও সহায়তা\n\n"
         f"নিচের বাটন থেকে অপশন বেছে নিন অথবা সরাসরি নিচে আপনার প্রশ্ন লিখে পাঠান! 👇"
     )
-    await send_safe_reply(update.message, welcome_text, main_menu_keyboard())
+    await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard())
 
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -218,7 +225,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     try:
         await query.edit_message_text(text=text, reply_markup=main_menu_keyboard())
     except Exception:
-        await send_safe_reply(query.message, text, main_menu_keyboard())
+        await query.message.reply_text(text=text, reply_markup=main_menu_keyboard())
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -228,67 +235,34 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     user_text = update.message.text.strip()
     chat_id = update.effective_chat.id
 
-    history = context.user_data.get("chat_history", [])
-    history.append({"role": "user", "text": user_text})
-    history = history[-10:]
-
-    contents = [
-        types.Content(
-            role="user" if item["role"] == "user" else "model",
-            parts=[types.Part.from_text(text=item["text"])],
-        )
-        for item in history
-    ]
-
     try:
         await context.bot.send_chat_action(chat_id=chat_id, action="typing")
     except Exception:
         pass
 
-    try:
-        ai_client = genai.Client(api_key=GEMINI_API_KEY)
-        response = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                temperature=0.7,
-            ),
-        )
-        reply_text = (
-            response.text
-            or f"দুঃখিত, এই মুহূর্তে {BRAND_NAME} AI উত্তর তৈরি করতে পারেনি।"
-        )
-        history.append({"role": "model", "text": reply_text})
-        context.user_data["chat_history"] = history[-10:]
-        await send_safe_reply(update.message, reply_text, main_menu_keyboard())
-    except Exception as e:
-        logging.error(f"[GEMINI ERROR] {e}")
-        fallback_text = (
-            f"⚠️ {BRAND_NAME} AI সাময়িকভাবে ব্যস্ত আছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন "
-            f"অথবা নিচের বাটন থেকে অপশন বেছে নিন।"
-        )
-        await send_safe_reply(update.message, fallback_text, main_menu_keyboard())
+    ai_reply = generate_ai_reply(user_text)
+    await update.message.reply_text(ai_reply, reply_markup=main_menu_keyboard())
 
 
 # =====================================================================
 # ৫. মেইন রানার
 # =====================================================================
 def main() -> None:
-    # ১) Render পোর্ট ও হেলথ চেকের জন্য Flask সার্ভার সবার আগে চালু
+    # ১) Render পোর্ট বাইন্ড করার জন্য Flask সার্ভার সবার আগে চালু
     threading.Thread(target=run_web_server, daemon=True).start()
-    # ২) ২৪ ঘণ্টা সজাগ রাখার Keep-Alive থ্রেড চালু
+    # ২) ২৪ ঘণ্টা সজাগ রাখার Keep-Alive লুপ চালু
     threading.Thread(target=keep_server_awake, daemon=True).start()
 
-    # ৩) টেলিগ্রাম টোকেন যাচাই ও পুরোনো Webhook পরিষ্কার
-    ok, info = verify_and_prepare_bot(BOT_TOKEN)
+    # ৩) টেলিগ্রাম টোকেন যাচাই ও পোলিং চালু
+    ok, info = verify_telegram_token(BOT_TOKEN)
     if not ok:
-        logging.error(f"[BOT DISABLED] {info}")
-        logging.error("Web server is still alive. Update BOT_TOKEN from @BotFather and redeploy.")
+        logging.error(f"[TOKEN STATUS] {info}")
+        logging.error("Web server alive. Update BOT_TOKEN if needed.")
         while True:
             time.sleep(60)
 
-    logging.info(f"[BOT ACTIVE] @{info} ready for {BRAND_NAME}")
+    clear_webhook(BOT_TOKEN)
+    logging.info(f"[BOT ONLINE] @{info} running for {BRAND_NAME}")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
