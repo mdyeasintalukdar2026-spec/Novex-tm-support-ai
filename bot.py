@@ -1,6 +1,8 @@
 import os
 import logging
 import threading
+import urllib.request
+import json
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -14,18 +16,23 @@ from telegram.ext import (
 from google import genai
 from google.genai import types
 
-# লগিং সেটআপ
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO,
 )
 
-# এনভায়রনমেন্ট ভেরিয়েবল অথবা ফলব্যাক মান
-BOT_TOKEN = os.environ.get("BOT_TOKEN") or "9266779435:AAEioo3HleKRlzSmkHUAf7SvW9ufk7p3oWg"
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
-RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL") or "https://novex-tm-support-ai.onrender.com"
+# আপনার দেওয়া মূল বট টোকেন ও Gemini API Key
+PRIMARY_BOT_TOKEN = "9266779435:AAEioo3HleKRlzSmkHUAf7SvW9ufk7p3oWg"
+BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
+GEMINI_API_KEY = (
+    os.environ.get("GEMINI_API_KEY")
+    or "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
+).strip()
+RENDER_URL = (
+    os.environ.get("RENDER_EXTERNAL_URL")
+    or "https://novex-tm-support-ai.onrender.com"
+).strip()
 
-# প্রাইম ট্রেডার কনফিগারেশন
 BRAND_NAME = "প্রাইম ট্রেডার"
 ACCOUNT_LINK = "https://example.com/prime-trader-link"
 VIP_DETAILS = (
@@ -36,7 +43,6 @@ VIP_DETAILS = (
     f"📌 *বিদ্রঃ ট্রেডিংয়ে ঝুঁকি রয়েছে। নিজ দায়িত্বে ও নিয়ম মেনে সিদ্ধান্ত নেবেন।*"
 )
 
-# Gemini ক্লায়েন্ট
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 SYSTEM_INSTRUCTION = f"""
@@ -50,8 +56,14 @@ SYSTEM_INSTRUCTION = f"""
 ৪. ব্যক্তিগত বা অ্যাকাউন্ট-সংক্রান্ত জটিল বিষয়ে অ্যাডমিন সাপোর্টের সাথে যোগাযোগের পরামর্শ দেওয়া।
 """
 
-# Render Web Service হেলথ চেকের জন্য হালকা Flask সার্ভার
 web_app = Flask(__name__)
+
+
+def verify_telegram_token(token: str) -> dict:
+    url = f"https://api.telegram.org/bot{token}/getMe"
+    req = urllib.request.Request(url, method="GET")
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 @web_app.route("/")
@@ -179,7 +191,10 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 temperature=0.7,
             ),
         )
-        reply_text = response.text or f"দুঃখিত, এই মুহূর্তে **{BRAND_NAME}** AI উত্তর তৈরি করতে পারেনি।"
+        reply_text = (
+            response.text
+            or f"দুঃখিত, এই মুহূর্তে **{BRAND_NAME}** AI উত্তর তৈরি করতে পারেনি।"
+        )
         history.append({"role": "model", "text": reply_text})
         context.user_data["chat_history"] = history[-10:]
 
@@ -198,12 +213,23 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
 
+    try:
+        info = verify_telegram_token(BOT_TOKEN)
+        if not info.get("ok"):
+            logging.error(f"Telegram token rejected: {info}")
+            return
+        bot_username = info.get("result", {}).get("username", "unknown")
+        logging.info(f"Verified Telegram bot @{bot_username} for {BRAND_NAME}")
+    except Exception as e:
+        logging.error(f"Failed to verify BOT_TOKEN before polling: {e}")
+        return
+
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CallbackQueryHandler(button_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logging.info(f"{BRAND_NAME} Telegram AI Bot started...")
+    logging.info(f"{BRAND_NAME} Telegram AI Bot is running...")
     app.run_polling(drop_pending_updates=True)
 
 
