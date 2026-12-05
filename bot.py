@@ -1,4 +1,5 @@
 import os
+import time
 import logging
 import threading
 import urllib.request
@@ -21,7 +22,9 @@ logging.basicConfig(
     level=logging.INFO,
 )
 
-# আপনার দেওয়া মূল বট টোকেন ও Gemini API Key
+# =====================================================================
+# ১. টোকেন, API Key ও সার্ভার কনফিগারেশন
+# =====================================================================
 PRIMARY_BOT_TOKEN = "9266779435:AAEioo3HleKRlzSmkHUAf7SvW9ufk7p3oWg"
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
 GEMINI_API_KEY = (
@@ -31,7 +34,8 @@ GEMINI_API_KEY = (
 RENDER_URL = (
     os.environ.get("RENDER_EXTERNAL_URL")
     or "https://novex-tm-support-ai.onrender.com"
-).strip()
+).strip().rstrip("/")
+KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL", "300"))
 
 BRAND_NAME = "প্রাইম ট্রেডার"
 ACCOUNT_LINK = "https://example.com/prime-trader-link"
@@ -56,19 +60,15 @@ SYSTEM_INSTRUCTION = f"""
 ৪. ব্যক্তিগত বা অ্যাকাউন্ট-সংক্রান্ত জটিল বিষয়ে অ্যাডমিন সাপোর্টের সাথে যোগাযোগের পরামর্শ দেওয়া।
 """
 
+# =====================================================================
+# ২. ওয়েব সার্ভার ও ২৪ ঘণ্টা Keep-Alive
+# =====================================================================
 web_app = Flask(__name__)
-
-
-def verify_telegram_token(token: str) -> dict:
-    url = f"https://api.telegram.org/bot{token}/getMe"
-    req = urllib.request.Request(url, method="GET")
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return json.loads(resp.read().decode("utf-8"))
 
 
 @web_app.route("/")
 def home():
-    return f"{BRAND_NAME} AI Support Bot is running on {RENDER_URL}"
+    return f"{BRAND_NAME} AI Support Bot is awake 24/7 on {RENDER_URL}"
 
 
 @web_app.route("/health")
@@ -76,11 +76,54 @@ def health():
     return "OK", 200
 
 
+def keep_server_awake() -> None:
+    ping_url = f"{RENDER_URL}/health"
+    time.sleep(10)
+    while True:
+        try:
+            req = urllib.request.Request(ping_url, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                logging.info(f"[KEEP-ALIVE] Pinged {ping_url} -> Status: {resp.status}")
+        except Exception as e:
+            logging.warning(f"[KEEP-ALIVE] Ping attempt failed: {e}")
+        time.sleep(KEEP_ALIVE_INTERVAL)
+
+
 def run_web_server() -> None:
     port = int(os.environ.get("PORT", 10000))
     web_app.run(host="0.0.0.0", port=port)
 
 
+# =====================================================================
+# ৩. টোকেন ও Webhook যাচাই (যাতে Start না করলে কারণ বোঝা যায়)
+# =====================================================================
+def check_telegram_bot(token: str) -> tuple[bool, str]:
+    # ১) টোকেন সঠিক কি না ও বটের ইউজারনেম কী তা যাচাই
+    get_me_url = f"https://api.telegram.org/bot{token}/getMe"
+    try:
+        with urllib.request.urlopen(get_me_url, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if not data.get("ok"):
+            return False, f"Telegram rejected token: {data}"
+        username = data.get("result", {}).get("username", "unknown")
+    except Exception as e:
+        return False, f"getMe request failed (token invalid or network issue): {e}"
+
+    # ২) পুরোনো Webhook থাকলে মুছে ফেলা যাতে Polling কাজ করে
+    del_wh_url = f"https://api.telegram.org/bot{token}/deleteWebhook?drop_pending_updates=true"
+    try:
+        with urllib.request.urlopen(del_wh_url, timeout=10) as resp:
+            wh_data = json.loads(resp.read().decode("utf-8"))
+        logging.info(f"[WEBHOOK CHECK] deleteWebhook result: {wh_data}")
+    except Exception as e:
+        logging.warning(f"[WEBHOOK CHECK] Could not clear webhook: {e}")
+
+    return True, username
+
+
+# =====================================================================
+# ৪. বট মেনু ও রেসপন্স হ্যান্ডলার
+# =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [
@@ -101,7 +144,9 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    user_name = update.effective_user.first_name or "ট্রেডার"
+    if not update.message:
+        return
+    user_name = update.effective_user.first_name if update.effective_user else "ট্রেডার"
     welcome_text = (
         f"স্বাগতম **{BRAND_NAME}**-এ, {user_name}! 🚀✨\n\n"
         f"আমি **{BRAND_NAME}**-এর অফিসিয়াল **AI সাপোর্ট বট**। আপনার যেকোনো প্রশ্ন, "
@@ -119,6 +164,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     data = query.data
 
@@ -210,26 +257,31 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         )
 
 
+# =====================================================================
+# ৫. মেইন রানার
+# =====================================================================
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
+    threading.Thread(target=keep_server_awake, daemon=True).start()
 
-    try:
-        info = verify_telegram_token(BOT_TOKEN)
-        if not info.get("ok"):
-            logging.error(f"Telegram token rejected: {info}")
-            return
-        bot_username = info.get("result", {}).get("username", "unknown")
-        logging.info(f"Verified Telegram bot @{bot_username} for {BRAND_NAME}")
-    except Exception as e:
-        logging.error(f"Failed to verify BOT_TOKEN before polling: {e}")
-        return
+    ok, info_msg = check_telegram_bot(BOT_TOKEN)
+    if not ok:
+        logging.error(f"[BOT TOKEN ERROR] {info_msg}")
+        logging.error(
+            "ওয়েব সার্ভার চালু আছে, কিন্তু BOT_TOKEN কাজ করেনি। BotFather থেকে নতুন টোকেন নিয়ে BOT_TOKEN আপডেট করুন।"
+        )
+        # ওয়েব সার্ভার সচল রাখতে প্রসেস থামানো হলো না
+        while True:
+            time.sleep(60)
+
+    logging.info(f"[BOT READY] Connected to Telegram @{info_msg} ({BRAND_NAME})")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CallbackQueryHandler(button_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logging.info(f"{BRAND_NAME} Telegram AI Bot is running...")
+    logging.info(f"{BRAND_NAME} Telegram AI Bot is running 24/7...")
     app.run_polling(drop_pending_updates=True)
 
 
