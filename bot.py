@@ -21,23 +21,18 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. নতুন বট টোকেন, ইউজারনেম, নতুন Gemini API Key ও সার্ভার লিংক
+# ১. সরাসরি বট টোকেন ও Gemini API Key (পুরোনো Env Var ওভাররাইড করে)
 # =====================================================================
-PRIMARY_BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
-BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
+BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
+GEMINI_API_KEY = "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
 BOT_USERNAME = "primevipsupport_bot"
 
-PRIMARY_GEMINI_KEY = "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
-GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or PRIMARY_GEMINI_KEY).strip()
+os.environ["BOT_TOKEN"] = BOT_TOKEN
+os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
 
-RENDER_URL = (
-    os.environ.get("RENDER_EXTERNAL_URL")
-    or "https://novex-tm-support-ai.onrender.com"
-).strip().rstrip("/")
+RENDER_URL = "https://novex-tm-support-ai.onrender.com"
+KEEP_ALIVE_INTERVAL = 300
 
-KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL", "300"))
-
-# প্রাইম ট্রেডার তথ্য ও লিংকসমূহ
 BRAND_NAME = "প্রাইম ট্রেডার"
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
 BD_ACCOUNT_LINK = "https://market-qx.trade/sign-up/?lid=1435153"
@@ -97,7 +92,7 @@ web_app = Flask(__name__)
 
 @web_app.route("/")
 def home():
-    return f"{BRAND_NAME} (@{BOT_USERNAME}) is running 24/7 on {RENDER_URL}"
+    return f"{BRAND_NAME} (@{BOT_USERNAME}) is LIVE on {RENDER_URL}"
 
 
 @web_app.route("/health")
@@ -119,12 +114,12 @@ def keep_server_awake() -> None:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 logging.info(f"[KEEP-ALIVE] {ping_url} -> {resp.status}")
         except Exception as e:
-            logging.warning(f"[KEEP-ALIVE] Ping warning: {e}")
+            logging.warning(f"[KEEP-ALIVE] {e}")
         time.sleep(KEEP_ALIVE_INTERVAL)
 
 
 # =====================================================================
-# ৩. Gemini AI নিরাপদ কল ফাংশন
+# ৩. Gemini AI রেসপন্স ফাংশন
 # =====================================================================
 def generate_ai_reply(prompt_text: str) -> str:
     try:
@@ -153,29 +148,8 @@ def generate_ai_reply(prompt_text: str) -> str:
 
 
 # =====================================================================
-# ৪. টেলিগ্রাম বট যাচাই ও হ্যান্ডলারসমূহ
+# ৪. টেলিগ্রাম বট হ্যান্ডলার ও পোলিং
 # =====================================================================
-def verify_telegram_token(token: str) -> tuple[bool, str]:
-    try:
-        url = f"https://api.telegram.org/bot{token}/getMe"
-        with urllib.request.urlopen(url, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        if data.get("ok"):
-            return True, data.get("result", {}).get("username", BOT_USERNAME)
-        return False, f"Token rejected: {data}"
-    except Exception as e:
-        return False, f"Token check error: {e}"
-
-
-def clear_webhook(token: str) -> None:
-    try:
-        url = f"https://api.telegram.org/bot{token}/deleteWebhook?drop_pending_updates=true"
-        with urllib.request.urlopen(url, timeout=10) as resp:
-            logging.info(f"[WEBHOOK CLEARED] {resp.read().decode('utf-8')}")
-    except Exception as e:
-        logging.warning(f"[WEBHOOK WARNING] {e}")
-
-
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [
@@ -247,21 +221,21 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     )
 
 
-# =====================================================================
-# ৫. মেইন রানার
-# =====================================================================
+def clear_webhook_sync(token: str) -> None:
+    try:
+        url = f"https://api.telegram.org/bot{token}/deleteWebhook?drop_pending_updates=true"
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            logging.info(f"[WEBHOOK] {resp.read().decode('utf-8')}")
+    except Exception as e:
+        logging.warning(f"[WEBHOOK WARNING] {e}")
+
+
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
     threading.Thread(target=keep_server_awake, daemon=True).start()
 
-    ok, info = verify_telegram_token(BOT_TOKEN)
-    if not ok:
-        logging.error(f"[TOKEN STATUS] {info}")
-        while True:
-            time.sleep(60)
-
-    clear_webhook(BOT_TOKEN)
-    logging.info(f"[BOT ONLINE] @{info} ({BRAND_NAME}) ready!")
+    clear_webhook_sync(BOT_TOKEN)
+    logging.info(f"[POLLING START] Starting @{BOT_USERNAME} ({BRAND_NAME})...")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
