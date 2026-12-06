@@ -21,17 +21,14 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. বট টোকেন, ইউজারনেম, Gemini API Key ও রিমোট সার্ভার কনফিগারেশন
+# ১. নতুন বট টোকেন, ইউজারনেম, নতুন Gemini API Key ও সার্ভার লিংক
 # =====================================================================
 PRIMARY_BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
 BOT_USERNAME = "primevipsupport_bot"
-BOT_URL = f"https://t.me/{BOT_USERNAME}"
 
-GEMINI_API_KEY = (
-    os.environ.get("GEMINI_API_KEY")
-    or "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
-).strip()
+PRIMARY_GEMINI_KEY = "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or PRIMARY_GEMINI_KEY).strip()
 
 RENDER_URL = (
     os.environ.get("RENDER_EXTERNAL_URL")
@@ -40,7 +37,7 @@ RENDER_URL = (
 
 KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL", "300"))
 
-# প্রাইম ট্রেডার ব্র্যান্ড ও লিংকসমূহ
+# প্রাইম ট্রেডার তথ্য ও লিংকসমূহ
 BRAND_NAME = "প্রাইম ট্রেডার"
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
 BD_ACCOUNT_LINK = "https://market-qx.trade/sign-up/?lid=1435153"
@@ -93,7 +90,7 @@ SYSTEM_INSTRUCTION = f"""
 """
 
 # =====================================================================
-# ২. Flask ওয়েব সার্ভার ও ২৪ ঘণ্টা Keep-Alive
+# ২. ওয়েব সার্ভার ও ২৪ ঘণ্টা Keep-Alive
 # =====================================================================
 web_app = Flask(__name__)
 
