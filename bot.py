@@ -1,5 +1,5 @@
 import os
-import time
+import asyncio
 import logging
 import threading
 import urllib.request
@@ -32,7 +32,7 @@ os.environ["BOT_TOKEN"] = BOT_TOKEN
 os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
 
 RENDER_URL = "https://novex-tm-support-ai.onrender.com"
-KEEP_ALIVE_INTERVAL = 300
+KEEP_ALIVE_INTERVAL = 240  # প্রতি ৪ মিনিটে Keep-Alive পিং
 
 BRAND_NAME = "PRIME TRADER"
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
@@ -367,14 +367,14 @@ SYSTEM_INSTRUCTION = (
 )
 
 # =====================================================================
-# ২. Flask ওয়েব সার্ভার ও ২৪ ঘণ্টা Keep-Alive
+# ২. Flask ওয়েব সার্ভার ও ২৪/৭ Async Keep-Alive
 # =====================================================================
 web_app = Flask(__name__)
 
 
 @web_app.route("/")
 def home():
-    return f"{BRAND_NAME} (@{BOT_USERNAME}) is LIVE on {RENDER_URL}"
+    return f"{BRAND_NAME} (@{BOT_USERNAME}) is ONLINE 24/7 on {RENDER_URL}"
 
 
 @web_app.route("/health")
@@ -387,17 +387,14 @@ def run_web_server() -> None:
     web_app.run(host="0.0.0.0", port=port, use_reloader=False)
 
 
-def keep_server_awake() -> None:
+async def keep_alive_loop(context: ContextTypes.DEFAULT_TYPE) -> None:
     ping_url = f"{RENDER_URL}/health"
-    time.sleep(15)
-    while True:
-        try:
-            req = urllib.request.Request(ping_url, method="GET")
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                logging.info(f"[KEEP-ALIVE] {ping_url} -> {resp.status}")
-        except Exception as e:
-            logging.warning(f"[KEEP-ALIVE] {e}")
-        time.sleep(KEEP_ALIVE_INTERVAL)
+    try:
+        req = urllib.request.Request(ping_url, method="GET")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            logging.info(f"[24/7 KEEP-ALIVE] {ping_url} -> {resp.status}")
+    except Exception as e:
+        logging.warning(f"[24/7 KEEP-ALIVE] {e}")
 
 
 # =====================================================================
@@ -438,7 +435,7 @@ def generate_ai_reply(prompt_text: str) -> str:
 
 
 # =====================================================================
-# ৪. বাটন মেনু ও পূর্বের মেসেজ ডিলিট করে নতুন চার্ট/পেজ ওপেন সিস্টেম
+# ৪. বাটন মেনু ও পূর্বের মেসেজ নিশ্চিতভাবে ডিলিট করে নতুন পেজ ওপেন
 # =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
@@ -483,6 +480,24 @@ def section_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(keyboard)
 
 
+async def delete_old_panel(
+    query, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None
+) -> None:
+    if query.message and chat_id:
+        try:
+            await context.bot.delete_message(
+                chat_id=chat_id, message_id=query.message.message_id
+            )
+            return
+        except Exception:
+            pass
+    if query.message:
+        try:
+            await query.message.delete()
+        except Exception:
+            pass
+
+
 async def replace_message_with_view(
     query,
     context: ContextTypes.DEFAULT_TYPE,
@@ -490,39 +505,31 @@ async def replace_message_with_view(
     reply_markup: InlineKeyboardMarkup,
 ) -> None:
     chat_id = query.message.chat.id if query.message else None
-    # ১) অ্যানিমেশন/ট্রানজিশন ফিল দেওয়ার জন্য সংক্ষিপ্ত ওপেনিং বার্তা
     try:
-        await query.answer("✨ ওপেন হচ্ছে...", show_alert=False)
+        await query.answer("✨", show_alert=False)
     except Exception:
         pass
 
-    transition_msg = None
+    anim_msg = None
     if chat_id:
         try:
-            transition_msg = await context.bot.send_message(
+            anim_msg = await context.bot.send_message(
                 chat_id=chat_id, text="✨ ━━━━━━━━━━━━━━━ ✨"
             )
         except Exception:
-            transition_msg = None
+            anim_msg = None
 
-    # ২) আগের উপরের মেসেজটি ডিলিট করে ফেলা
-    if query.message:
-        try:
-            await query.message.delete()
-        except Exception:
-            pass
+    await delete_old_panel(query, context, chat_id)
+    await asyncio.sleep(0.15)
 
-    time.sleep(0.18)
-
-    if transition_msg and chat_id:
+    if anim_msg and chat_id:
         try:
             await context.bot.delete_message(
-                chat_id=chat_id, message_id=transition_msg.message_id
+                chat_id=chat_id, message_id=anim_msg.message_id
             )
         except Exception:
             pass
 
-    # ৩) নতুন পেজ/চার্ট মেসেজ ওপেন করা
     if chat_id:
         await context.bot.send_message(
             chat_id=chat_id,
@@ -598,12 +605,15 @@ def clear_webhook_sync(token: str) -> None:
 
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
-    threading.Thread(target=keep_server_awake, daemon=True).start()
-
     clear_webhook_sync(BOT_TOKEN)
     logging.info(f"[BOT READY] @{BOT_USERNAME} ({BRAND_NAME}) | Support: {SUPPORT_ID}")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
+    if app.job_queue:
+        app.job_queue.run_repeating(
+            keep_alive_loop, interval=KEEP_ALIVE_INTERVAL, first=20
+        )
+
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CallbackQueryHandler(button_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
