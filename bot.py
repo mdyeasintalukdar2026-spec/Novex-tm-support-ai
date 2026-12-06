@@ -21,10 +21,12 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. কনফিগারেশন (প্রাইম ট্রেডার, টোকেন, Gemini Key ও সার্ভার লিংক)
+# ১. বট টোকেন, ইউজারনেম, Gemini API Key ও রিমোট সার্ভার কনফিগারেশন
 # =====================================================================
-PRIMARY_BOT_TOKEN = "9266779435:AAEioo3HleKRlzSmkHUAf7SvW9ufk7p3oWg"
+PRIMARY_BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or PRIMARY_BOT_TOKEN).strip()
+BOT_USERNAME = "primevipsupport_bot"
+BOT_URL = f"https://t.me/{BOT_USERNAME}"
 
 GEMINI_API_KEY = (
     os.environ.get("GEMINI_API_KEY")
@@ -38,25 +40,56 @@ RENDER_URL = (
 
 KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL", "300"))
 
+# প্রাইম ট্রেডার ব্র্যান্ড ও লিংকসমূহ
 BRAND_NAME = "প্রাইম ট্রেডার"
-ACCOUNT_LINK = "https://example.com/prime-trader-link"
-VIP_DETAILS = (
-    f"💎 {BRAND_NAME} VIP গ্রুপ ও সুবিধা\n\n"
-    f"• {BRAND_NAME} সদস্যদের জন্য গাইডলাইন ও নিয়মিত আপডেট\n"
-    f"• অ্যাকাউন্ট ও সেটআপ সংক্রান্ত অগ্রাধিকার সাপোর্ট\n"
-    f"• কমিউনিটি রিসোর্স ও ধাপে ধাপে সহায়তা\n\n"
-    f"📌 বিদ্রঃ ট্রেডিংয়ে ঝুঁকি রয়েছে। নিজ দায়িত্বে ও নিয়ম মেনে সিদ্ধান্ত নেবেন।"
+PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
+BD_ACCOUNT_LINK = "https://market-qx.trade/sign-up/?lid=1435153"
+WORLDWIDE_ACCOUNT_LINK = "https://broker-qx.pro/sign-up/?lid=1435153"
+VIP_GROUP_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
+
+START_MESSAGE_TEXT = (
+    "💙ASSALAMUALAIKUM\n"
+    " BROTHER/SISTER !!   🎆 \n\n"
+    "🍸 আপনার মেসেজটি রিসিভ করা হয়েছে। অনলাইনে আসলেই রিপ্লাই দেওয়া হবে ইনশাআল্লাহ। 🤍🤍\n\n"
+    "➡️ কিভাবে আপনাকে সাহায্য করতে পারি জানাবেন? ‼️\n\n"
+    f"🚀OUR ALL PUBLIC CHANNEL LINK➡️ \n"
+    f"{PUBLIC_CHANNEL_LINK}\n\n"
+    "🚀 ACCOUNT CREATE LINK: 👉 \n"
+    f"🔗{BD_ACCOUNT_LINK} [BD🇧🇩]\n\n"
+    f"🔗{WORLDWIDE_ACCOUNT_LINK} [WORLDWIDE🌎]\n\n"
+    "📊 VIP JOIN INFO 👇\n"
+    "📌আমাদের লিংক থেকে অ্যাকাউন্ট খুলে\n"
+    "ANY AMOUNT DEPOSIT করলেই পেয়ে জাচ্ছেন ফ্রি VIP ACCESS ✅\n\n"
+    "🎉 VIP ACCESS পেতে চান?\n\n"
+    "যারা VIP Access নিতে চান, তারা আমাদের বটের VIP ACCESS বাটনে ক্লিক করুন। বাটনে ক্লিক করলেই পেয়ে যাবেন আমাদের VIP Access!\n\n"
+    "🔥 তাহলে আর দেরি কেন? এখনই VIP ACCESS বাটনে ক্লিক করুন এবং আমাদের VIP-তে যুক্ত হয়ে যান!"
+)
+
+VIP_ACCESS_CHART_TEXT = (
+    f"💎 {BRAND_NAME} — VIP ACCESS চার্ট ও গাইডলাইন\n"
+    "━━━━━━━━━━━━━━━━━━━━━━\n"
+    "• স্ট্যাটাস: FREE VIP ACCESS UNLOCKED ✅\n"
+    "• শর্ত: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT\n"
+    f"• VIP / কমিউনিটি গ্রুপ লিংক: {VIP_GROUP_LINK}\n"
+    "• সাপোর্ট বট: @primevipsupport_bot\n"
+    "━━━━━━━━━━━━━━━━━━━━━━\n"
+    "📌 অ্যাকাউন্ট লিংকসমূহ:\n"
+    f"🇧🇩 BD: {BD_ACCOUNT_LINK}\n"
+    f"🌎 Worldwide: {WORLDWIDE_ACCOUNT_LINK}\n\n"
+    "💬 আপনার অ্যাকাউন্ট বা VIP সংক্রান্ত কোনো প্রশ্ন থাকলে সরাসরি নিচে লিখে পাঠান—প্রাইম ট্রেডার AI সাপোর্ট সাহায্য করবে!"
 )
 
 SYSTEM_INSTRUCTION = f"""
-তুমি '{BRAND_NAME}'-এর অফিসিয়াল AI সাপোর্ট এবং গাইড অ্যাসিস্ট্যান্ট।
-সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, নিজের পরিচয় '{BRAND_NAME} AI সাপোর্ট' হিসেবে দেবে এবং ভদ্র, স্পষ্ট ও সহায়ক ভাষায় উত্তর দেবে।
+তুমি '{BRAND_NAME}' (@{BOT_USERNAME})-এর অফিসিয়াল AI সাপোর্ট বট।
+সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, ভদ্র ও সহায়ক ভাষায় উত্তর দেবে।
 
-তোমার দায়িত্ব:
-১. ইউজারের যেকোনো সাধারণ প্রশ্ন, জিজ্ঞাসা বা সাপোর্টের পরিষ্কার ও গঠনমূলক উত্তর দেওয়া।
-২. অ্যাকাউন্ট ক্রিয়েট, অফিশিয়াল লিংক, সুবিধা এবং VIP গ্রুপ সম্পর্কে জানতে চাইলে '{BRAND_NAME}'-এর গাইডলাইন ও সুবিধাগুলো সুন্দরভাবে তুলে ধরা।
-৩. কোনো নিশ্চিত লাভ বা অবাস্তব প্রতিশ্রুতি না দেওয়া এবং ঝুঁকি সম্পর্কে সচেতন থাকা।
-৪. ব্যক্তিগত বা অ্যাকাউন্ট-সংক্রান্ত জটিল বিষয়ে অ্যাডমিন সাপোর্টের সাথে যোগাযোগের পরামর্শ দেওয়া।
+প্রয়োজনীয় তথ্য:
+- পাবলিক চ্যানেল লিংক: {PUBLIC_CHANNEL_LINK}
+- অ্যাকাউন্ট লিংক (BD): {BD_ACCOUNT_LINK}
+- অ্যাকাউন্ট লিংক (Worldwide): {WORLDWIDE_ACCOUNT_LINK}
+- VIP JOIN INFO: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই ফ্রি VIP ACCESS পাওয়া যায়।
+
+যেকোনো সাধারণ বা সাপোর্ট প্রশ্নের পরিষ্কার উত্তর দেবে এবং প্রাসঙ্গিকভাবে অ্যাকাউন্ট লিংক ও VIP ACCESS বাটনের কথা মনে করিয়ে দেবে। কোনো নিশ্চিত লাভের গ্যারান্টি দেবে না।
 """
 
 # =====================================================================
@@ -67,7 +100,7 @@ web_app = Flask(__name__)
 
 @web_app.route("/")
 def home():
-    return f"{BRAND_NAME} AI Support Bot is running on {RENDER_URL}"
+    return f"{BRAND_NAME} (@{BOT_USERNAME}) is running 24/7 on {RENDER_URL}"
 
 
 @web_app.route("/health")
@@ -112,12 +145,13 @@ def generate_ai_reply(prompt_text: str) -> str:
         )
         if response and getattr(response, "text", None):
             return response.text.strip()
-        return f"আমি {BRAND_NAME} AI সাপোর্ট। অনুগ্রহ করে আপনার প্রশ্নটি আরেকটু পরিষ্কার করে লিখুন।"
+        return f"আমি {BRAND_NAME} সাপোর্ট বট। অনুগ্রহ করে আপনার প্রশ্নটি লিখুন।"
     except Exception as e:
         logging.error(f"[GEMINI ERROR] {e}")
         return (
-            f"স্বাগতম {BRAND_NAME}-এ! বর্তমানে AI সার্ভার সংযোগে সাময়িক সমস্যা হচ্ছে, "
-            f"তবে আপনি নিচের বাটনগুলো থেকে অ্যাকাউন্ট ক্রিয়েট, VIP সুবিধা ও সাপোর্ট তথ্য দেখতে পারেন।"
+            f"💙 {BRAND_NAME} সাপোর্ট বটে আপনাকে স্বাগতম!\n\n"
+            f"📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
+            f"নিচের VIP ACCESS বাটনে ক্লিক করে বিস্তারিত চার্ট ও গ্রুপ লিংক দেখুন।"
         )
 
 
@@ -130,7 +164,7 @@ def verify_telegram_token(token: str) -> tuple[bool, str]:
         with urllib.request.urlopen(url, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         if data.get("ok"):
-            return True, data.get("result", {}).get("username", "bot")
+            return True, data.get("result", {}).get("username", BOT_USERNAME)
         return False, f"Token rejected: {data}"
     except Exception as e:
         return False, f"Token check error: {e}"
@@ -148,17 +182,15 @@ def clear_webhook(token: str) -> None:
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [
-            InlineKeyboardButton(
-                "🔗 অ্যাকাউন্ট ক্রিয়েট করুন", callback_data="create_account"
-            )
+            InlineKeyboardButton("💎 VIP ACCESS", callback_data="vip_access")
         ],
         [
-            InlineKeyboardButton("💎 VIP গ্রুপ সুবিধা", callback_data="vip_info"),
-            InlineKeyboardButton("🎁 অফার ও সুবিধাসমূহ", callback_data="benefits"),
+            InlineKeyboardButton("🇧🇩 BD Account Link", url=BD_ACCOUNT_LINK),
+            InlineKeyboardButton("🌎 Worldwide Link", url=WORLDWIDE_ACCOUNT_LINK),
         ],
         [
-            InlineKeyboardButton("💬 AI সাপোর্ট (প্রশ্ন করুন)", callback_data="ai_help"),
-            InlineKeyboardButton("👨‍💻 অ্যাডমিন সাপোর্ট", callback_data="admin_help"),
+            InlineKeyboardButton("🚀 Public Channel", url=PUBLIC_CHANNEL_LINK),
+            InlineKeyboardButton("💬 AI সাপোর্ট", callback_data="ai_support"),
         ],
     ]
     return InlineKeyboardMarkup(keyboard)
@@ -167,18 +199,11 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
         return
-    user_name = update.effective_user.first_name if update.effective_user else "ট্রেডার"
-    welcome_text = (
-        f"স্বাগতম {BRAND_NAME}-এ, {user_name}! 🚀✨\n\n"
-        f"আমি {BRAND_NAME}-এর অফিসিয়াল AI সাপোর্ট বট। আপনার যেকোনো প্রশ্ন, "
-        f"গাইডলাইন, অ্যাকাউন্ট তৈরি কিংবা VIP সাপোর্টে আমি সবসময় পাশে আছি।\n\n"
-        f"আমাদের লিংক থেকে অ্যাকাউন্ট তৈরি করলে যা যা পাবেন:\n"
-        f"• ✅ ধাপে ধাপে সঠিক সেটআপ ও সাপোর্ট গাইডলাইন\n"
-        f"• ✅ {BRAND_NAME} কমিউনিটির বিশেষ আপডেট ও রিসোর্স\n"
-        f"• ✅ VIP গ্রুপে যুক্ত হওয়ার সহজ প্রক্রিয়া ও সহায়তা\n\n"
-        f"নিচের বাটন থেকে অপশন বেছে নিন অথবা সরাসরি নিচে আপনার প্রশ্ন লিখে পাঠান! 👇"
+    await update.message.reply_text(
+        START_MESSAGE_TEXT,
+        reply_markup=main_menu_keyboard(),
+        disable_web_page_preview=True,
     )
-    await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard())
 
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -186,46 +211,23 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not query or not query.message:
         return
     await query.answer()
-    data = query.data
 
-    if data == "create_account":
-        text = (
-            f"🔗 {BRAND_NAME} — অ্যাকাউন্ট ক্রিয়েট গাইড\n\n"
-            f"নিচের অফিশিয়াল লিংক থেকে আপনার অ্যাকাউন্ট তৈরি করুন:\n"
-            f"👉 {ACCOUNT_LINK}\n\n"
-            f"কেন আমাদের লিংক ব্যবহার করবেন?\n"
-            f"• নির্ভুলভাবে অ্যাকাউন্ট সেটআপ ও সাপোর্ট পাবেন\n"
-            f"• {BRAND_NAME}-এর নিয়মিত আপডেট ও গাইডলাইন পাবেন\n"
-            f"• VIP প্রক্রিয়ায় যুক্ত হতে সহজ সহায়তা পাবেন"
+    if query.data == "vip_access":
+        await query.message.reply_text(
+            VIP_ACCESS_CHART_TEXT,
+            reply_markup=main_menu_keyboard(),
+            disable_web_page_preview=True,
         )
-    elif data == "vip_info":
-        text = VIP_DETAILS
-    elif data == "benefits":
-        text = (
-            f"🎁 {BRAND_NAME} — সুবিধাসমূহ\n\n"
-            f"• ২৪/৭ স্মার্ট AI সাপোর্ট যেকোনো সাধারণ ও টেকনিক্যাল প্রশ্নে\n"
-            f"• নতুনদের জন্য পরিষ্কার গাইডলাইন ও স্টেপ-বাই-স্টেপ সাহায্য\n"
-            f"• নিয়মিত কমিউনিটি আপডেট ও VIP সাপোর্ট অ্যাক্সেস"
-        )
-    elif data == "ai_help":
-        text = (
+    elif query.data == "ai_support":
+        help_text = (
             f"💬 {BRAND_NAME} AI সাপোর্ট চালু আছে!\n\n"
-            f"আপনার মনে যা প্রশ্ন আছে সরাসরি লিখে পাঠান। আমি {BRAND_NAME}-এর পক্ষ থেকে "
-            f"সব ধরনের বিষয়ে উত্তর দেব।"
+            "আপনার মনে যা প্রশ্ন আছে সরাসরি লিখে পাঠান—অ্যাকাউন্ট খোলা, ডিপোজিট, VIP ACCESS বা যেকোনো বিষয়ে আমি সাহায্য করব।"
         )
-    elif data == "admin_help":
-        text = (
-            f"👨‍💻 {BRAND_NAME} অ্যাডমিন সাপোর্ট\n\n"
-            f"ব্যক্তিগত বা বিশেষ কোনো বিষয়ে সরাসরি অ্যাডমিনের সাহায্য প্রয়োজন হলে "
-            f"আমাদের নির্ধারিত সাপোর্ট চ্যানেল বা অ্যাডমিনের সাথে যোগাযোগ করুন।"
+        await query.message.reply_text(
+            help_text,
+            reply_markup=main_menu_keyboard(),
+            disable_web_page_preview=True,
         )
-    else:
-        text = f"{BRAND_NAME}-এ আপনাকে স্বাগতম!"
-
-    try:
-        await query.edit_message_text(text=text, reply_markup=main_menu_keyboard())
-    except Exception:
-        await query.message.reply_text(text=text, reply_markup=main_menu_keyboard())
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -241,28 +243,28 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         pass
 
     ai_reply = generate_ai_reply(user_text)
-    await update.message.reply_text(ai_reply, reply_markup=main_menu_keyboard())
+    await update.message.reply_text(
+        ai_reply,
+        reply_markup=main_menu_keyboard(),
+        disable_web_page_preview=True,
+    )
 
 
 # =====================================================================
 # ৫. মেইন রানার
 # =====================================================================
 def main() -> None:
-    # ১) Render পোর্ট বাইন্ড করার জন্য Flask সার্ভার সবার আগে চালু
     threading.Thread(target=run_web_server, daemon=True).start()
-    # ২) ২৪ ঘণ্টা সজাগ রাখার Keep-Alive লুপ চালু
     threading.Thread(target=keep_server_awake, daemon=True).start()
 
-    # ৩) টেলিগ্রাম টোকেন যাচাই ও পোলিং চালু
     ok, info = verify_telegram_token(BOT_TOKEN)
     if not ok:
         logging.error(f"[TOKEN STATUS] {info}")
-        logging.error("Web server alive. Update BOT_TOKEN if needed.")
         while True:
             time.sleep(60)
 
     clear_webhook(BOT_TOKEN)
-    logging.info(f"[BOT ONLINE] @{info} running for {BRAND_NAME}")
+    logging.info(f"[BOT ONLINE] @{info} ({BRAND_NAME}) ready!")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
