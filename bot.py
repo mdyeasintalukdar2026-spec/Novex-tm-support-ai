@@ -21,14 +21,11 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. সরাসরি বট টোকেন ও Gemini API Key (পুরোনো Env Var ওভাররাইড করে)
+# ১. বট টোকেন, ইউজারনেম, Gemini API Key ও সার্ভার লিংক
 # =====================================================================
 BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
 GEMINI_API_KEY = "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
 BOT_USERNAME = "primevipsupport_bot"
-
-os.environ["BOT_TOKEN"] = BOT_TOKEN
-os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
 
 RENDER_URL = "https://novex-tm-support-ai.onrender.com"
 KEEP_ALIVE_INTERVAL = 300
@@ -71,18 +68,15 @@ VIP_ACCESS_CHART_TEXT = (
     "💬 আপনার অ্যাকাউন্ট বা VIP সংক্রান্ত কোনো প্রশ্ন থাকলে সরাসরি নিচে লিখে পাঠান—প্রাইম ট্রেডার AI সাপোর্ট সাহায্য করবে!"
 )
 
-SYSTEM_INSTRUCTION = f"""
-তুমি '{BRAND_NAME}' (@{BOT_USERNAME})-এর অফিসিয়াল AI সাপোর্ট বট।
-সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, ভদ্র ও সহায়ক ভাষায় উত্তর দেবে।
-
-প্রয়োজনীয় তথ্য:
-- পাবলিক চ্যানেল লিংক: {PUBLIC_CHANNEL_LINK}
-- অ্যাকাউন্ট লিংক (BD): {BD_ACCOUNT_LINK}
-- অ্যাকাউন্ট লিংক (Worldwide): {WORLDWIDE_ACCOUNT_LINK}
-- VIP JOIN INFO: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই ফ্রি VIP ACCESS পাওয়া যায়।
-
-যেকোনো সাধারণ বা সাপোর্ট প্রশ্নের পরিষ্কার উত্তর দেবে এবং প্রাসঙ্গিকভাবে অ্যাকাউন্ট লিংক ও VIP ACCESS বাটনের কথা মনে করিয়ে দেবে। কোনো নিশ্চিত লাভের গ্যারান্টি দেবে না।
-"""
+SYSTEM_INSTRUCTION = (
+    f"তুমি '{BRAND_NAME}' (@{BOT_USERNAME})-এর অফিসিয়াল AI সাপোর্ট বট। "
+    f"সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, ভদ্র ও সহায়ক ভাষায় উত্তর দেবে। "
+    f"পাবলিক চ্যানেল: {PUBLIC_CHANNEL_LINK}, "
+    f"BD অ্যাকাউন্ট লিংক: {BD_ACCOUNT_LINK}, "
+    f"Worldwide লিংক: {WORLDWIDE_ACCOUNT_LINK}, "
+    f"VIP নিয়ম: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই FREE VIP ACCESS পাওয়া যায়। "
+    f"কোনো নিশ্চিত লাভের গ্যারান্টি দেবে না।"
+)
 
 # =====================================================================
 # ২. ওয়েব সার্ভার ও ২৪ ঘণ্টা Keep-Alive
@@ -119,27 +113,35 @@ def keep_server_awake() -> None:
 
 
 # =====================================================================
-# ৩. Gemini AI রেসপন্স ফাংশন
+# ৩. Gemini REST API দিয়ে লাইভ রিপ্লাই (অতিরিক্ত প্যাকেজ ছাড়া)
 # =====================================================================
 def generate_ai_reply(prompt_text: str) -> str:
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+    )
+    payload = {
+        "system_instruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
+        "contents": [{"parts": [{"text": prompt_text}]}],
+        "generationConfig": {"temperature": 0.7},
+    }
     try:
-        from google import genai
-        from google.genai import types
-
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt_text,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                temperature=0.7,
-            ),
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
         )
-        if response and getattr(response, "text", None):
-            return response.text.strip()
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = data.get("candidates") or []
+        if candidates:
+            parts = candidates[0].get("content", {}).get("parts") or []
+            if parts and parts[0].get("text"):
+                return parts[0]["text"].strip()
         return f"আমি {BRAND_NAME} সাপোর্ট বট। অনুগ্রহ করে আপনার প্রশ্নটি লিখুন।"
     except Exception as e:
-        logging.error(f"[GEMINI ERROR] {e}")
+        logging.error(f"[GEMINI API ERROR] {e}")
         return (
             f"💙 {BRAND_NAME} সাপোর্ট বটে আপনাকে স্বাগতম!\n\n"
             f"📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
@@ -152,9 +154,7 @@ def generate_ai_reply(prompt_text: str) -> str:
 # =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
-        [
-            InlineKeyboardButton("💎 VIP ACCESS", callback_data="vip_access")
-        ],
+        [InlineKeyboardButton("💎 VIP ACCESS", callback_data="vip_access")],
         [
             InlineKeyboardButton("🇧🇩 BD Account Link", url=BD_ACCOUNT_LINK),
             InlineKeyboardButton("🌎 Worldwide Link", url=WORLDWIDE_ACCOUNT_LINK),
@@ -235,7 +235,7 @@ def main() -> None:
     threading.Thread(target=keep_server_awake, daemon=True).start()
 
     clear_webhook_sync(BOT_TOKEN)
-    logging.info(f"[POLLING START] Starting @{BOT_USERNAME} ({BRAND_NAME})...")
+    logging.info(f"[BOT READY] @{BOT_USERNAME} ({BRAND_NAME}) is running!")
 
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
