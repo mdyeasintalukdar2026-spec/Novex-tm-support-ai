@@ -1,4 +1,5 @@
 import os
+import time
 import asyncio
 import logging
 import threading
@@ -32,7 +33,6 @@ os.environ["BOT_TOKEN"] = BOT_TOKEN
 os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
 
 RENDER_URL = "https://novex-tm-support-ai.onrender.com"
-KEEP_ALIVE_INTERVAL = 240  # প্রতি ৪ মিনিটে Keep-Alive পিং
 
 BRAND_NAME = "PRIME TRADER"
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
@@ -367,14 +367,14 @@ SYSTEM_INSTRUCTION = (
 )
 
 # =====================================================================
-# ২. Flask ওয়েব সার্ভার ও ২৪/৭ Async Keep-Alive
+# ২. Flask ওয়েব সার্ভার (UptimeRobot / Cron-job পিংয়ের জন্য /health)
 # =====================================================================
 web_app = Flask(__name__)
 
 
 @web_app.route("/")
 def home():
-    return f"{BRAND_NAME} (@{BOT_USERNAME}) is ONLINE 24/7 on {RENDER_URL}"
+    return f"{BRAND_NAME} (@{BOT_USERNAME}) is ONLINE on {RENDER_URL}"
 
 
 @web_app.route("/health")
@@ -385,16 +385,6 @@ def health():
 def run_web_server() -> None:
     port = int(os.environ.get("PORT", 10000))
     web_app.run(host="0.0.0.0", port=port, use_reloader=False)
-
-
-async def keep_alive_loop(context: ContextTypes.DEFAULT_TYPE) -> None:
-    ping_url = f"{RENDER_URL}/health"
-    try:
-        req = urllib.request.Request(ping_url, method="GET")
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            logging.info(f"[24/7 KEEP-ALIVE] {ping_url} -> {resp.status}")
-    except Exception as e:
-        logging.warning(f"[24/7 KEEP-ALIVE] {e}")
 
 
 # =====================================================================
@@ -435,7 +425,7 @@ def generate_ai_reply(prompt_text: str) -> str:
 
 
 # =====================================================================
-# ৪. বাটন মেনু ও পূর্বের মেসেজ নিশ্চিতভাবে ডিলিট করে নতুন পেজ ওপেন
+# ৪. বাটন মেনু ও পূর্বের মেসেজ ডিলিট করে নতুন পেজ ওপেন
 # =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
@@ -603,22 +593,25 @@ def clear_webhook_sync(token: str) -> None:
         logging.warning(f"[WEBHOOK WARNING] {e}")
 
 
+def run_polling_forever() -> None:
+    # কিছুক্ষণ পর পোলিং বা নেটওয়ার্কে কোনো সমস্যা হলে স্বয়ংক্রিয়ভাবে পুনরায় চালু হবে
+    while True:
+        try:
+            clear_webhook_sync(BOT_TOKEN)
+            logging.info(f"[POLLING ACTIVE] @{BOT_USERNAME} ({BRAND_NAME})")
+            app = ApplicationBuilder().token(BOT_TOKEN).build()
+            app.add_handler(CommandHandler("start", start_command))
+            app.add_handler(CallbackQueryHandler(button_callback))
+            app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+            app.run_polling(drop_pending_updates=True)
+        except Exception as e:
+            logging.error(f"[POLLING RETRY] Error occurred: {e}. Reconnecting in 5s...")
+            time.sleep(5)
+
+
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
-    clear_webhook_sync(BOT_TOKEN)
-    logging.info(f"[BOT READY] @{BOT_USERNAME} ({BRAND_NAME}) | Support: {SUPPORT_ID}")
-
-    app = ApplicationBuilder().token(BOT_TOKEN).build()
-    if app.job_queue:
-        app.job_queue.run_repeating(
-            keep_alive_loop, interval=KEEP_ALIVE_INTERVAL, first=20
-        )
-
-    app.add_handler(CommandHandler("start", start_command))
-    app.add_handler(CallbackQueryHandler(button_callback))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-
-    app.run_polling(drop_pending_updates=True)
+    run_polling_forever()
 
 
 if __name__ == "__main__":
