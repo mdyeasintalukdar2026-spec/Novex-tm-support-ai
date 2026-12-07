@@ -1,18 +1,18 @@
-import os
-import time
 import asyncio
+import json
 import logging
+import os
 import threading
 import urllib.request
-import json
+
 from flask import Flask
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (
     ApplicationBuilder,
-    CommandHandler,
     CallbackQueryHandler,
-    MessageHandler,
+    CommandHandler,
     ContextTypes,
+    MessageHandler,
     filters,
 )
 
@@ -24,15 +24,13 @@ logging.basicConfig(
 # =====================================================================
 # ১. বট টোকেন, ইউজারনেম, সাপোর্ট আইডি, Gemini Key ও সার্ভার কনফিগারেশন
 # =====================================================================
-BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
-GEMINI_API_KEY = "AQ.Ab8RN6KBFrTcSqlBDkXXdKIJH9xjgMgDFU0Z_8Po6VudHoHZcg"
+DEFAULT_BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
+BOT_TOKEN = os.environ.get("BOT_TOKEN", DEFAULT_BOT_TOKEN).strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+
 BOT_USERNAME = "primevipsupport_bot"
 SUPPORT_ID = "@Primesupportbd"
-
-os.environ["BOT_TOKEN"] = BOT_TOKEN
-os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
-
-RENDER_URL = "https://novex-tm-support-ai.onrender.com"
+RENDER_URL = os.environ.get("RENDER_URL", "https://novex-tm-support-ai.onrender.com").strip()
 
 BRAND_NAME = "PRIME TRADER"
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
@@ -391,6 +389,13 @@ def run_web_server() -> None:
 # ৩. Gemini AI রেসপন্স ফাংশন
 # =====================================================================
 def generate_ai_reply(prompt_text: str) -> str:
+    if not GEMINI_API_KEY:
+        return (
+            f"💙 {BRAND_NAME} সাপোর্ট বটে আপনাকে স্বাগতম!\n\n"
+            f"📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
+            f"সাপোর্টের জন্য যোগাযোগ করুন: {SUPPORT_ID}"
+        )
+
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
@@ -407,7 +412,7 @@ def generate_ai_reply(prompt_text: str) -> str:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         candidates = data.get("candidates") or []
         if candidates:
@@ -425,7 +430,7 @@ def generate_ai_reply(prompt_text: str) -> str:
 
 
 # =====================================================================
-# ৪. বাটন মেনু ও পূর্বের মেসেজ ডিলিট করে নতুন পেজ ওপেন
+# ৪. বাটন মেনু ও মেসেজ হ্যান্ডলার
 # =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
@@ -470,56 +475,29 @@ def section_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(keyboard)
 
 
-async def delete_old_panel(
-    query, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None
-) -> None:
-    if query.message and chat_id:
-        try:
-            await context.bot.delete_message(
-                chat_id=chat_id, message_id=query.message.message_id
-            )
-            return
-        except Exception:
-            pass
-    if query.message:
-        try:
-            await query.message.delete()
-        except Exception:
-            pass
-
-
 async def replace_message_with_view(
     query,
     context: ContextTypes.DEFAULT_TYPE,
     text: str,
     reply_markup: InlineKeyboardMarkup,
 ) -> None:
-    chat_id = query.message.chat.id if query.message else None
     try:
-        await query.answer("✨", show_alert=False)
+        await query.answer()
     except Exception:
         pass
 
-    anim_msg = None
-    if chat_id:
+    if query.message:
         try:
-            anim_msg = await context.bot.send_message(
-                chat_id=chat_id, text="✨ ━━━━━━━━━━━━━━━ ✨"
+            await query.message.edit_text(
+                text=text,
+                reply_markup=reply_markup,
+                disable_web_page_preview=True,
             )
-        except Exception:
-            anim_msg = None
-
-    await delete_old_panel(query, context, chat_id)
-    await asyncio.sleep(0.15)
-
-    if anim_msg and chat_id:
-        try:
-            await context.bot.delete_message(
-                chat_id=chat_id, message_id=anim_msg.message_id
-            )
+            return
         except Exception:
             pass
 
+    chat_id = query.message.chat.id if query.message else None
     if chat_id:
         await context.bot.send_message(
             chat_id=chat_id,
@@ -544,8 +522,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not query:
         return
 
-    data = query.data
-
+    data = query.data or "main_menu"
     if data == "main_menu":
         await replace_message_with_view(
             query, context, START_MESSAGE_TEXT, main_menu_keyboard()
@@ -576,7 +553,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     except Exception:
         pass
 
-    ai_reply = generate_ai_reply(user_text)
+    ai_reply = await asyncio.to_thread(generate_ai_reply, user_text)
     await update.message.reply_text(
         ai_reply,
         reply_markup=section_keyboard(),
@@ -593,25 +570,21 @@ def clear_webhook_sync(token: str) -> None:
         logging.warning(f"[WEBHOOK WARNING] {e}")
 
 
-def run_polling_forever() -> None:
-    # কিছুক্ষণ পর পোলিং বা নেটওয়ার্কে কোনো সমস্যা হলে স্বয়ংক্রিয়ভাবে পুনরায় চালু হবে
-    while True:
-        try:
-            clear_webhook_sync(BOT_TOKEN)
-            logging.info(f"[POLLING ACTIVE] @{BOT_USERNAME} ({BRAND_NAME})")
-            app = ApplicationBuilder().token(BOT_TOKEN).build()
-            app.add_handler(CommandHandler("start", start_command))
-            app.add_handler(CallbackQueryHandler(button_callback))
-            app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-            app.run_polling(drop_pending_updates=True)
-        except Exception as e:
-            logging.error(f"[POLLING RETRY] Error occurred: {e}. Reconnecting in 5s...")
-            time.sleep(5)
-
-
 def main() -> None:
     threading.Thread(target=run_web_server, daemon=True).start()
-    run_polling_forever()
+    clear_webhook_sync(BOT_TOKEN)
+
+    logging.info(f"[POLLING ACTIVE] @{BOT_USERNAME} ({BRAND_NAME})")
+    app = ApplicationBuilder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(CallbackQueryHandler(button_callback))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    app.run_polling(
+        allowed_updates=Update.ALL_TYPES,
+        drop_pending_updates=True,
+        bootstrap_retries=5,
+        close_loop=False,
+    )
 
 
 if __name__ == "__main__":
