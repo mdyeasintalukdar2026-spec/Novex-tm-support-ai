@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 import urllib.request
 
@@ -22,54 +23,102 @@ logging.basicConfig(
 )
 
 # =====================================================================
-# ১. বট টোকেন, ইউজারনেম, সাপোর্ট আইডি, Gemini Key ও সার্ভার কনফিগারেশন
+# ১. কনফিগারেশন (Environment Variable + Default Values)
 # =====================================================================
 DEFAULT_BOT_TOKEN = "9089373814:AAECetPwbHHKsSPMq5YxzPfu90DDTjUanJ4"
 BOT_TOKEN = os.environ.get("BOT_TOKEN", DEFAULT_BOT_TOKEN).strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 BOT_USERNAME = "primevipsupport_bot"
-SUPPORT_ID = "@Primesupportbd"
+SUPPORT_USERNAME = "Primesupportbd"
+SUPPORT_ID = f"@{SUPPORT_USERNAME}"
+OWNER_CONTACT_URL = f"https://t.me/{SUPPORT_USERNAME}"
 RENDER_URL = os.environ.get("RENDER_URL", "https://novex-tm-support-ai.onrender.com").strip()
 
 BRAND_NAME = "PRIME TRADER"
+BANNER_IMAGE_URL = os.environ.get(
+    "BANNER_IMAGE_URL",
+    "https://i.postimg.cc/fRV0VDTk/IMG-20261208-190327-716.jpg",
+).strip()
+TUTORIAL_VIDEO_PATH = os.environ.get("TUTORIAL_VIDEO_PATH", "video_1.mp4").strip()
+TUTORIAL_VIDEO_URL = os.environ.get("TUTORIAL_VIDEO_URL", "").strip()
+
 PUBLIC_CHANNEL_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
+PRIVATE_VIP_CHANNEL_LINK = "https://t.me/+85bRB_Qjvac5NzJl"
 BD_ACCOUNT_LINK = "https://market-qx.trade/sign-up/?lid=1435153"
 WORLDWIDE_ACCOUNT_LINK = "https://broker-qx.pro/sign-up/?lid=1435153"
-VIP_GROUP_LINK = "https://t.me/addlist/p8G6hoQNpb8xZTE1"
+AFFILIATE_LID = "1435153"
+PROMO_CODE = "WELCOME50"
 
-START_MESSAGE_TEXT = (
-    "💙ASSALAMUALAIKUM\n"
-    " BROTHER/SISTER !!   🎆 \n\n"
-    "🍸 আপনার মেসেজটি রিসিভ করা হয়েছে। অনলাইনে আসলেই রিপ্লাই দেওয়া হবে ইনশাআল্লাহ। 🤍🤍\n\n"
-    "➡️ কিভাবে আপনাকে সাহায্য করতে পারি জানাবেন? ‼️\n\n"
-    f"🚀OUR ALL PUBLIC CHANNEL LINK➡️ \n"
-    f"{PUBLIC_CHANNEL_LINK}\n\n"
-    "🚀 ACCOUNT CREATE LINK: 👉 \n"
-    f"🔗{BD_ACCOUNT_LINK} [BD🇧🇩]\n\n"
-    f"🔗{WORLDWIDE_ACCOUNT_LINK} [WORLDWIDE🌎]\n\n"
-    "📊 VIP JOIN INFO 👇\n"
-    "📌আমাদের লিংক থেকে অ্যাকাউন্ট খুলে\n"
-    "ANY AMOUNT DEPOSIT করলেই পেয়ে জাচ্ছেন ফ্রি VIP ACCESS ✅\n\n"
-    "🎉 VIP ACCESS পেতে চান?\n\n"
-    "যারা VIP Access নিতে চান, তারা আমাদের বটের VIP ACCESS বাটনে ক্লিক করুন। বাটনে ক্লিক করলেই পেয়ে যাবেন আমাদের VIP Access!\n\n"
-    "🔥 তাহলে আর দেরি কেন? এখনই VIP ACCESS বাটনে ক্লিক করুন এবং আমাদের VIP-তে যুক্ত হয়ে যান!\n\n"
-    f"👑 {BRAND_NAME} • Learn With Knowledge"
+# =====================================================================
+# ২. মেসেজ টেমপ্লেটসমূহ (PRIME TRADER)
+# =====================================================================
+PRIME_INTRO_TEXT = (
+    f"👑 স্বাগতম {BRAND_NAME} পরিবারে! 🌟\n"
+    "📈 সঠিক মার্কেট বিশ্লেষণ, ক্যান্ডেলস্টিক শিক্ষা এবং সুশৃঙ্খল ট্রেডিং গাইডলাইন পাবেন এখানে।\n"
+    "🎯 আমাদের কমিউনিটিতে যুক্ত হলে পাবেন নিয়মিত মার্কেট আপডেট ও অভিজ্ঞ গাইডেন্স।\n"
+    "🛡️ রিস্ক ম্যানেজমেন্ট ও ধৈর্যশীল ট্রেডিংয়ের মাধ্যমে নিজের দক্ষতা বাড়ানোর সুযোগ পাবেন।\n"
+    "💎 নতুনদের জন্য ধাপে ধাপে শেখার সুবিধা এবং অভিজ্ঞদের জন্য উন্নত অ্যানালাইসিস আলোচনা।\n"
+    "🤝 যেকোনো প্রয়োজনে পাবেন সরাসরি সাপোর্ট ও সঠিক দিকনির্দেশনা।\n"
+    "🚀 আজই নিজের ট্রেডিং যাত্রাকে আরও গুছিয়ে নিন ও আত্মবিশ্বাসের সাথে এগিয়ে যান।\n"
+    f"✨ নিচের বাটন ব্যবহার করে VIP ACCESS, ভিডিও গাইড বা {BRAND_NAME} মেনু দেখুন!"
+)
+
+START_CHART_TEXT = (
+    f"👑 {BRAND_NAME} — অফিসিয়াল ট্রেডিং ও VIP গাইড\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "🔔 শুরু করতে আমাদের কমিউনিটি ও সাপোর্টের সাথে যুক্ত থাকুন:\n"
+    f"📢 Public Channel: {PUBLIC_CHANNEL_LINK}\n"
+    f"🎧 Owner / Support: {SUPPORT_ID}\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "💎 চ্যানেল ও কমিউনিটিতে যুক্ত হলে যা যা পাবেন:\n\n"
+    "» ৯৫% অ্যাকুরেসি ফোকাসড মার্কেট অ্যানালাইসিস ট্রেড 📊\n"
+    "» পার্সোনাল লস রিকভারি গাইডলাইন ও মানি ম্যানেজমেন্ট 📈\n"
+    "» ডেইলি কমিউনিটি সেশন ও লাইভ মার্কেট পর্যবেক্ষণ 🏆\n"
+    "» প্রতিদিন নিয়মিত সিগন্যাল ও মার্কেট ইনসাইটস 🚀\n"
+    "» কপি-ট্রেডিং ও প্রাইভেট সেশন গাইডেন্স 🔗\n\n"
+    "📌 নিচের বাটন থেকে VIP ACCESS নিয়ম, অ্যাকাউন্ট ভিডিও গাইড অথবা Trader ID পাঠাতে পারবেন।\n"
+    "💡 নোট: মার্কেট অ্যানালাইসিস (Pair + Time + UP/DOWN) সহজভাবে বোঝার জন্য সাজানো হয়; ঝুঁকি বুঝে ট্রেড করুন।"
 )
 
 VIP_ACCESS_CHART_TEXT = (
-    f"💎 {BRAND_NAME} — VIP ACCESS চার্ট ও গাইডলাইন\n"
+    f"❤️‍🔥 {BRAND_NAME} — VIP ACCESS চার্ট\n"
     "━━━━━━━━━━━━━━━━━━\n"
-    "• স্ট্যাটাস: FREE VIP ACCESS UNLOCKED ✅\n"
-    "• শর্ত: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT\n"
-    f"• VIP / কমিউনিটি গ্রুপ লিংক: {VIP_GROUP_LINK}\n"
-    f"• সাপোর্ট আইডি: {SUPPORT_ID}\n"
-    f"• সাপোর্ট বট: @{BOT_USERNAME}\n"
-    "━━━━━━━━━━━━━━━━━━\n"
-    "📌 অ্যাকাউন্ট লিংকসমূহ:\n"
+    "✅ আমাদের VIP চ্যানেলে জয়েন হওয়ার জন্য নিচে দেওয়া LINK থেকে ACCOUNT CREATE করুন\n"
+    "📊 মিনিমাম $20 ডিপোজিট করলেই পেয়ে যাচ্ছেন আমাদের ফ্রি VIP ACCESS 🔥\n\n"
+    "➡️ ACCOUNT CREATE LINK 🔗\n"
     f"🇧🇩 BD: {BD_ACCOUNT_LINK}\n"
-    f"🌎 Worldwide: {WORLDWIDE_ACCOUNT_LINK}\n\n"
-    f"💬 আপনার অ্যাকাউন্ট বা VIP সংক্রান্ত কোনো প্রশ্ন থাকলে সরাসরি নিচে লিখে পাঠান—{BRAND_NAME} AI সাপোর্ট সাহায্য করবে!"
+    f"🌐 WORLDWIDE: {WORLDWIDE_ACCOUNT_LINK}\n\n"
+    f"🎁 ৫০% FREE PROMOCODE: {PROMO_CODE} ✅\n"
+    "[DEPOSIT MINIMUM $30] 📌\n\n"
+    f"🔥 OUR PRIVATE CHANNEL LINK:\n"
+    f"{PRIVATE_VIP_CHANNEL_LINK}\n\n"
+    f"❤️ SEND TRADER ID / ANY INQUIRIES 👇\n"
+    f"{SUPPORT_ID} 😎\n\n"
+    "💎 রেফারেল লিংক থেকে অ্যাকাউন্ট খুললে কী কী সুবিধা পাবেন:\n"
+    "• প্রাইভেট VIP সিগন্যাল ও মার্কেট লেভেল অ্যাক্সেস\n"
+    "• লস রিকভারি ও ডিপোজিট/মানি ম্যানেজমেন্ট সাপোর্ট\n"
+    "• লাইভ সেশন ও নিয়মিত গাইডলাইন\n\n"
+    "👉 অ্যাকাউন্ট খোলা ও ডিপোজিট সম্পন্ন হলে নিচে 'ট্রেডার আইডি সেন্ড' বাটনে ক্লিক করুন।"
+)
+
+UID_PROMPT_TEXT = (
+    f"🆔 {BRAND_NAME} — ট্রেডার আইডি (Trader ID) যাচাই\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "📌 আপনি যদি আমাদের দেওয়া অফিসিয়াল রেফারেল লিংক থেকে অ্যাকাউন্ট ক্রিয়েট করে থাকেন, তবে নিচে আপনার **Trader ID (UID)** এবং বর্তমান ব্যালেন্স (যেমন: `12345678 - $25`) লিখে পাঠান।\n\n"
+    "⚠️ সতর্কতা:\n"
+    "• আমাদের লিংক ব্যতীত অন্য কোনো লিংক বা সরাসরি খোলা অ্যাকাউন্টের ID দিলে সেটি রেফারেল লিংকের আওতাভুক্ত নয় বলে গণ্য হবে।\n"
+    "• ভেরিফিকেশনে কোনো সমস্যা হলে সরাসরি ওনার/সাপোর্ট {SUPPORT_ID}-এ যোগাযোগ করুন।"
+)
+
+TUTORIAL_VIDEO_CAPTION = (
+    f"🎥 {BRAND_NAME} — অ্যাকাউন্ট ক্রিয়েট ও VIP জয়েন করার ভিডিও গাইড\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "১. নিচের লিংক থেকে নতুন অ্যাকাউন্ট খুলুন:\n"
+    f"🇧🇩 BD: {BD_ACCOUNT_LINK}\n"
+    f"🌐 Worldwide: {WORLDWIDE_ACCOUNT_LINK}\n"
+    f"২. প্রোমো কোড ব্যবহার করতে চাইলে: {PROMO_CODE} (মিনিমাম $30 ডিপোজিটে)\n"
+    "৩. ডিপোজিট সম্পন্ন করে 'ট্রেডার আইডি সেন্ড' বাটনে ক্লিক করে আপনার ID পাঠান।"
 )
 
 SECTIONS_TEXT = {
@@ -78,7 +127,6 @@ SECTIONS_TEXT = {
         "━━━━━━━━━━━━━━━━━━\n\n"
         "🌟 আমাদের কমিউনিটি সম্পর্কে\n\n"
         f"{BRAND_NAME} একটি ট্রেডিং লার্নিং ও সাপোর্ট কমিউনিটি। এখানে নতুন থেকে অভিজ্ঞ—সব পর্যায়ের সদস্যদের জন্য মার্কেট সম্পর্কে শেখা, বিশ্লেষণ করা এবং নিজেদের দক্ষতা উন্নত করার সুযোগ রয়েছে।\n\n"
-        "আমাদের মূল লক্ষ্য হলো সদস্যদের সঠিক জ্ঞান, বাস্তবভিত্তিক শিক্ষা এবং দায়িত্বশীল ট্রেডিং সম্পর্কে ধারণা দেওয়া।\n\n"
         "🎯 আমাদের প্রধান কার্যক্রম\n\n"
         "📊 প্রতিদিন মার্কেট পর্যবেক্ষণ ও বিশ্লেষণ।\n"
         "📈 ক্যান্ডেলস্টিক ও চার্ট অ্যানালাইসিস শেখানো।\n"
@@ -86,286 +134,95 @@ SECTIONS_TEXT = {
         "📚 নতুনদের জন্য ধাপে ধাপে ট্রেডিং শিক্ষা।\n"
         "🔍 সাপোর্ট ও রেজিস্ট্যান্স বিশ্লেষণ।\n"
         "📡 লাইভ মার্কেট পর্যবেক্ষণ ও শিক্ষামূলক আলোচনা।\n"
-        "📌 প্রতিদিন গুরুত্বপূর্ণ মার্কেট আপডেট।\n"
-        "💬 সদস্যদের বিভিন্ন প্রশ্নের উত্তর ও প্রয়োজনীয় সহযোগিতা।\n"
         "🤝 অভিজ্ঞ সদস্যদের সঙ্গে জ্ঞান ও অভিজ্ঞতা বিনিময়।\n\n"
-        "💎 আমাদের বিশেষ বৈশিষ্ট্য\n\n"
-        "• নিয়মিত শিক্ষামূলক কার্যক্রম।\n"
-        "• বাস্তব চার্ট নিয়ে আলোচনা।\n"
-        "• ভুল থেকে শেখার সুযোগ।\n"
-        "• ঝুঁকি ব্যবস্থাপনার ওপর গুরুত্ব।\n"
-        "• বন্ধুত্বপূর্ণ ও সহযোগিতাপূর্ণ পরিবেশ।\n\n"
-        "❤️ আমাদের বিশ্বাস\n\n"
-        "শুধু সিগন্যাল অনুসরণ নয়, বরং মার্কেট বোঝা, নিজের সিদ্ধান্ত নেওয়া এবং দায়িত্বশীলভাবে শেখাই প্রকৃত উন্নতির পথ।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"{BRAND_NAME}\n"
-        "Learn • Analyze • Improve\n\n"
         "⚠️ মনে রাখবেন: কোনো মার্কেট বিশ্লেষণ বা সিগন্যাল নিশ্চিত লাভের নিশ্চয়তা দেয় না।"
     ),
     "trading_guide": (
         f"📚 {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
         "🎓 সম্পূর্ণ ট্রেডিং লার্নিং গাইড\n\n"
-        "ট্রেডিং সম্পর্কে সঠিক ধারণা অর্জন করতে হলে প্রথমে মার্কেটের মৌলিক বিষয়গুলো বুঝতে হবে।\n"
-        "আমাদের এই গাইডে গুরুত্বপূর্ণ বিষয়গুলো সহজ বাংলায় তুলে ধরা হয়েছে।\n\n"
-        "১. ট্রেডিংয়ের প্রাথমিক ধারণা\n"
-        "• ট্রেডিং কী?\n"
-        "• মার্কেট কীভাবে কাজ করে?\n"
-        "• বাইনারি অপশন কী?\n"
-        "• প্রাইস মুভমেন্ট কী?\n"
-        "• টাইমফ্রেম কী?\n\n"
-        "২. ক্যান্ডেলস্টিক শিক্ষা\n"
-        "• ক্যান্ডেল কী?\n"
-        "• Bullish ও Bearish Candle।\n"
-        "• Body ও Wick কী?\n"
-        "• ক্যান্ডেল ক্লোজিং কী?\n"
-        "• ক্যান্ডেল প্যাটার্নের প্রাথমিক ধারণা।\n\n"
-        "৩. টেকনিক্যাল অ্যানালাইসিস\n"
-        "• Support ও Resistance।\n"
-        "• Trend Line।\n"
-        "• Market Structure।\n"
-        "• Higher High ও Lower Low।\n"
-        "• Breakout ও False Breakout।\n\n"
-        "৪. ইন্ডিকেটর শিক্ষা\n"
-        "• RSI।\n"
-        "• EMA।\n"
-        "• MACD।\n"
-        "• Bollinger Bands।\n"
-        "• Moving Average।\n\n"
-        "৫. মার্কেট অ্যানালাইসিস\n"
-        "• আপট্রেন্ড ও ডাউনট্রেন্ড।\n"
-        "• Sideways Market।\n"
-        "• Price Action।\n"
-        "• মার্কেট ভোলাটিলিটি।\n"
-        "• গুরুত্বপূর্ণ মার্কেট লেভেল।\n\n"
-        "৬. ট্রেডিং সাইকোলজি\n"
-        "• ধৈর্য ধরে সিদ্ধান্ত নেওয়া।\n"
-        "• আবেগ নিয়ন্ত্রণ।\n"
-        "• অতিরিক্ত আত্মবিশ্বাস এড়িয়ে চলা।\n"
-        "• ক্ষতির পর তাড়াহুড়া না করা।\n\n"
-        "৭. Risk Management\n"
-        "• ঝুঁকি সম্পর্কে ধারণা।\n"
-        "• মূলধন সংরক্ষণের গুরুত্ব।\n"
-        "• Demo Practice।\n"
-        "• দৈনিক ঝুঁকির সীমা নির্ধারণ।\n\n"
-        "🎯 আমাদের পরামর্শ\n\n"
-        "প্রথমে প্রতিটি বিষয় ভালোভাবে শিখুন। এরপর ডেমো মার্কেটে অনুশীলন করুন। কোনো কৌশল বাস্তবে ব্যবহার করার আগে তার কার্যকারিতা যাচাই করুন।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME}\n"
-        "শিখুন • বুঝুন • দক্ষতা বাড়ান"
+        "১. ট্রেডিংয়ের প্রাথমিক ধারণা ও মার্কেট মুভমেন্ট\n"
+        "২. ক্যান্ডেলস্টিক গঠন, Body ও Wick বিশ্লেষণ\n"
+        "৩. Support, Resistance ও Market Structure\n"
+        "৪. RSI, EMA, MACD ও Bollinger Bands\n"
+        "৫. Trend Analysis ও Price Action\n"
+        "৬. Trading Psychology ও Risk Management\n\n"
+        f"👑 {BRAND_NAME} • শিখুন • বুঝুন • দক্ষতা বাড়ান"
     ),
     "market_analysis": (
         f"📊 {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
         "🔍 মার্কেট অ্যানালাইসিস সেন্টার\n\n"
-        "মার্কেট অ্যানালাইসিস হলো প্রাইসের গতিবিধি, ক্যান্ডেলস্টিক, ট্রেন্ড এবং বিভিন্ন গুরুত্বপূর্ণ মার্কেট লেভেল পর্যবেক্ষণ করে বাজার সম্পর্কে ধারণা তৈরি করার প্রক্রিয়া।\n"
-        "এখানে আমরা নিয়মিত নিম্নলিখিত বিষয়গুলো নিয়ে আলোচনা করি।\n\n"
-        "📈 ১. Trend Analysis\n"
-        "• মার্কেটের বর্তমান ট্রেন্ড।\n"
-        "• Bullish Trend।\n"
-        "• Bearish Trend।\n"
-        "• Sideways Market।\n"
-        "• Trend পরিবর্তনের সম্ভাব্য লক্ষণ।\n\n"
-        "🕯️ ২. Candlestick Analysis\n"
-        "• ক্যান্ডেলের গঠন।\n"
-        "• ক্যান্ডেলের Body ও Wick।\n"
-        "• Buying ও Selling Pressure।\n"
-        "• Candle Closing।\n"
-        "• গুরুত্বপূর্ণ Candle Pattern।\n\n"
-        "📉 ৩. Technical Analysis\n"
-        "• Support & Resistance।\n"
-        "• Supply & Demand।\n"
-        "• Market Structure।\n"
-        "• Breakout ও Retest।\n"
-        "• Price Action।\n\n"
-        "📊 ৪. Indicator Analysis\n"
-        "• RSI দিয়ে Momentum পর্যবেক্ষণ।\n"
-        "• EMA দিয়ে Trend বোঝা।\n"
-        "• MACD দিয়ে Momentum পরিবর্তন পর্যবেক্ষণ।\n"
-        "• Bollinger Bands দিয়ে Volatility বোঝা।\n\n"
-        "🌍 ৫. Market Conditions\n"
-        "• মার্কেটের গতি।\n"
-        "• High Volatility।\n"
-        "• Low Volatility।\n"
-        "• News Impact।\n"
-        "• অনিশ্চিত মার্কেট পরিস্থিতি।\n\n"
-        "🧠 ৬. Analysis Learning\n"
-        "আমাদের আলোচনায় চার্টের উদাহরণ, বিশ্লেষণের কারণ এবং সম্ভাব্য ভুলগুলো ব্যাখ্যা করা হয়।\n\n"
-        "⚠️ বিশেষ সতর্কতা\n\n"
-        "প্রতিটি মার্কেট অ্যানালাইসিস সম্ভাবনাভিত্তিক। কোনো বিশ্লেষণ ভবিষ্যৎ প্রাইস মুভমেন্ট নিশ্চিত করতে পারে না। অনিশ্চিত পরিস্থিতিতে ট্রেড থেকে বিরত থাকাও একটি গুরুত্বপূর্ণ সিদ্ধান্ত।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME}\n"
-        "Market Knowledge • Smart Analysis"
+        "• Trend Analysis (Bullish, Bearish, Sideways)\n"
+        "• Candlestick & Momentum Observation\n"
+        "• Key Support/Resistance ও Breakout/Retest\n"
+        "• High/Low Volatility ও News Impact সতর্কতা\n\n"
+        "⚠️ প্রতিটি অ্যানালাইসিস সম্ভাবনাভিত্তিক; ঝুঁকি বুঝে সিদ্ধান্ত নিন।"
     ),
     "daily_updates": (
         f"📅 {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
         "🔔 DAILY COMMUNITY UPDATES\n\n"
-        "প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম ও আপডেট এক জায়গায়।\n"
-        "আমাদের কমিউনিটিতে নিয়মিত বিভিন্ন শিক্ষামূলক কার্যক্রম পরিচালিত হয়।\n\n"
-        "🌅 ১. Morning Market Update\n"
-        "• দিনের মার্কেট পরিস্থিতি।\n"
-        "• গুরুত্বপূর্ণ ট্রেন্ড পর্যবেক্ষণ।\n"
-        "• সম্ভাব্য গুরুত্বপূর্ণ মার্কেট লেভেল।\n"
-        "• দিনের অর্থনৈতিক সংবাদ সম্পর্কে ধারণা।\n\n"
-        "📊 ২. Daily Market Observation\n"
-        "• মার্কেটের বর্তমান অবস্থা।\n"
-        "• চার্ট পর্যবেক্ষণ।\n"
-        "• গুরুত্বপূর্ণ প্রাইস মুভমেন্ট।\n"
-        "• Volatility সম্পর্কে আলোচনা।\n\n"
-        "📚 ৩. Daily Learning Session\n"
-        "• প্রতিদিন নতুন ট্রেডিং বিষয়।\n"
-        "• Technical Analysis শিক্ষা।\n"
-        "• Indicator Explanation।\n"
-        "• Trading Psychology।\n"
-        "• Risk Management।\n\n"
-        "📡 ৪. Live Educational Session\n"
-        "• লাইভ চার্ট পর্যবেক্ষণ।\n"
-        "• মার্কেট মুভমেন্ট ব্যাখ্যা।\n"
-        "• বিশ্লেষণের পদ্ধতি শেখানো।\n"
-        "• সদস্যদের প্রশ্নের উত্তর।\n\n"
-        "📢 ৫. Important Announcements\n"
-        "• কমিউনিটির নতুন ঘোষণা।\n"
-        "• বিশেষ শিক্ষামূলক আয়োজন।\n"
-        "• সাপোর্ট সংক্রান্ত আপডেট।\n"
-        "• প্রয়োজনীয় নোটিশ।\n\n"
-        "📌 ৬. Daily Review\n"
-        "• দিনের গুরুত্বপূর্ণ শেখার বিষয়।\n"
-        "• বিশ্লেষণের ভুল ও সীমাবদ্ধতা।\n"
-        "• নতুনদের জন্য পরামর্শ।\n\n"
-        "💎 আমাদের লক্ষ্য\n\n"
-        "প্রতিদিন নতুন কিছু শেখা, নিজের বিশ্লেষণী দক্ষতা উন্নত করা এবং দায়িত্বশীলভাবে মার্কেট সম্পর্কে জ্ঞান অর্জন করা।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME}\n"
-        "Your Daily Trading Learning Hub\n\n"
-        "⚠️ আপডেটের সময়সূচি ও কার্যক্রম কমিউনিটির ঘোষণার ওপর নির্ভরশীল।"
+        "🌅 Morning Market Update ও গুরুত্বপূর্ণ লেভেল\n"
+        "📊 Daily Market Observation ও চার্ট রিভিউ\n"
+        "📚 Daily Learning Session ও Risk Management\n"
+        f"📢 সব আপডেট ও সাপোর্টের জন্য যোগাযোগ: {SUPPORT_ID}"
     ),
     "community_rules": (
         f"📜 {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
         "👑 COMMUNITY RULES & GUIDELINES\n\n"
-        "আমাদের কমিউনিটিকে সুন্দর, নিরাপদ ও শিক্ষাবান্ধব রাখতে প্রত্যেক সদস্যকে নিচের নিয়মগুলো মেনে চলতে হবে।\n\n"
-        "১. সম্মানজনক আচরণ\n"
-        "• প্রত্যেক সদস্যের সঙ্গে সম্মানজনক আচরণ করুন।\n"
-        "• কাউকে অপমান বা হয়রানি করবেন না।\n"
-        "• ব্যক্তিগত আক্রমণ থেকে বিরত থাকুন।\n\n"
-        "২. স্প্যাম নিষিদ্ধ\n"
-        "• অপ্রয়োজনীয় মেসেজ পাঠাবেন না।\n"
-        "• বারবার একই মেসেজ পোস্ট করবেন না।\n"
-        "• অনুমতি ছাড়া বিজ্ঞাপন প্রচার করবেন না।\n\n"
-        "৩. ভুয়া তথ্য নিষিদ্ধ\n"
-        "• ভুল মার্কেট তথ্য ছড়াবেন না।\n"
-        "• মিথ্যা লাভের দাবি করবেন না।\n"
-        "• ভুয়া স্ক্রিনশট বা ফলাফল প্রচার করবেন না।\n\n"
-        "৪. ব্যক্তিগত নিরাপত্তা\n"
-        "• নিজের পাসওয়ার্ড কাউকে দেবেন না।\n"
-        "• OTP বা অ্যাকাউন্টের গোপন তথ্য শেয়ার করবেন না।\n"
-        "• সন্দেহজনক লিংক থেকে সতর্ক থাকুন।\n\n"
-        "৫. শিক্ষামূলক পরিবেশ বজায় রাখুন\n"
-        "• গঠনমূলক আলোচনা করুন।\n"
-        "• প্রশ্ন করতে দ্বিধা করবেন না।\n"
-        "• অন্যদের শেখার সুযোগকে সম্মান করুন।\n\n"
-        "৬. আর্থিক সতর্কতা\n"
-        "• কারও কথায় অন্ধভাবে অর্থ বিনিয়োগ করবেন না।\n"
-        "• কোনো সিগন্যালকে নিশ্চিত লাভ মনে করবেন না।\n"
-        "• নিজের আর্থিক সামর্থ্যের বাইরে ঝুঁকি নেবেন না।\n\n"
-        "৭. Admin নির্দেশনা\n"
-        "• কমিউনিটির নিয়ম মেনে চলুন।\n"
-        "• কোনো সমস্যা হলে Admin-কে জানান।\n"
-        "• নিয়ম ভঙ্গ করলে প্রয়োজন অনুযায়ী ব্যবস্থা নেওয়া হতে পারে।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        "❤️ একটি সুন্দর কমিউনিটি গড়ে ওঠে সবার সহযোগিতায়।\n"
-        "আমরা চাই প্রত্যেক সদস্য এখানে সম্মান, নিরাপত্তা ও শেখার উপযুক্ত পরিবেশ পান।\n\n"
-        f"👑 {BRAND_NAME}\n"
-        "Respect • Discipline • Knowledge"
+        "১. সম্মানজনক আচরণ বজায় রাখুন\n"
+        "২. স্প্যাম ও অনুমতি ছাড়া বিজ্ঞাপন নিষিদ্ধ\n"
+        "৩. ভুয়া তথ্য বা ভুয়া স্ক্রিনশট ছড়াবেন না\n"
+        "৪. পাসওয়ার্ড বা OTP কারও সাথে শেয়ার করবেন না\n"
+        "৫. নিজের সামর্থ্যের বাইরে ঝুঁকি নেবেন না"
     ),
     "contact_support": (
         f"🎧 {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
-        "💬 WELCOME TO CUSTOMER SUPPORT\n\n"
-        f"আপনার যেকোনো প্রশ্ন, সমস্যা অথবা প্রয়োজনীয় সহযোগিতার জন্য {BRAND_NAME} সাপোর্ট বিভাগে স্বাগতম।\n"
-        "আমরা চেষ্টা করি প্রত্যেক সদস্যকে যথাযথ তথ্য ও সহযোগিতা প্রদান করতে।\n\n"
-        f"📲 অফিসিয়াল সাপোর্ট আইডি: {SUPPORT_ID}\n\n"
-        "🛠️ কোন কোন বিষয়ে সাপোর্ট পাবেন?\n\n"
-        "১. Account & Community Support\n"
-        "• কমিউনিটিতে যোগদান সংক্রান্ত সমস্যা।\n"
-        "• সদস্যপদ সম্পর্কিত তথ্য।\n"
-        "• গ্রুপের নিয়ম ও কার্যক্রম সম্পর্কে প্রশ্ন।\n\n"
-        "২. Trading Education Support\n"
-        "• ট্রেডিং শেখার বিষয়ে প্রশ্ন।\n"
-        "• Technical Analysis বুঝতে সমস্যা।\n"
-        "• Indicator সম্পর্কিত প্রশ্ন।\n"
-        "• চার্ট পড়ার বিষয়ে সহযোগিতা।\n\n"
-        "৩. Market Analysis Support\n"
-        "• মার্কেট বিশ্লেষণ সম্পর্কে প্রশ্ন।\n"
-        "• ক্যান্ডেলস্টিক সম্পর্কে জানতে চাওয়া।\n"
-        "• বিভিন্ন মার্কেট পরিস্থিতি বুঝতে সাহায্য।\n\n"
-        "৪. General Assistance\n"
-        "• কমিউনিটির সাধারণ তথ্য।\n"
-        "• গুরুত্বপূর্ণ ঘোষণা সম্পর্কে প্রশ্ন।\n"
-        "• অন্যান্য প্রয়োজনীয় সহযোগিতা।\n\n"
-        f"📩 কীভাবে সাপোর্ট চাইবেন?\n\n"
-        f"সরাসরি আমাদের সাপোর্ট আইডি {SUPPORT_ID}-এ যোগাযোগ করুন অথবা আপনার সমস্যাটি পরিষ্কারভাবে লিখুন।\n"
-        "প্রয়োজনে সমস্যার স্ক্রিনশট বা সংশ্লিষ্ট তথ্য দিন। তবে কখনোই পাসওয়ার্ড, OTP বা ব্যক্তিগত আর্থিক তথ্য পাঠাবেন না।\n\n"
-        "❤️ আমাদের প্রতিশ্রুতি\n\n"
-        "আপনার প্রশ্নকে গুরুত্ব দিয়ে যথাসম্ভব পরিষ্কার ও সহায়ক উত্তর দেওয়ার চেষ্টা করা হবে।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME}\n"
-        "We're Here to Help You\n\n"
-        "📌 সাপোর্টের উত্তর পেতে কিছুটা সময় লাগতে পারে।"
+        "💬 ওনার ও কাস্টমার সাপোর্টের সাথে যোগাযোগ\n\n"
+        f"📲 অফিসিয়াল ওনার/সাপোর্ট আইডি: {SUPPORT_ID}\n"
+        "আপনার অ্যাকাউন্ট, VIP ACCESS, ট্রেডার আইডি বা ট্রেডিং সংক্রান্ত যেকোনো বিষয়ে সরাসরি নিচের বাটনে ক্লিক করে ওনারের সাথে কথা বলতে পারেন।"
     ),
     "faq": (
         f"❓ {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
-        "📌 FREQUENTLY ASKED QUESTIONS (সাধারণ প্রশ্নোত্তর)\n\n"
-        "• নতুন সদস্য কীভাবে শেখা শুরু করবেন?\n"
-        "  প্রথমে Trading Guide ও Community Rules পড়ে নিন, এরপর ডেমোতে অনুশীলন করুন।\n\n"
-        "• ট্রেডিংয়ের জন্য কোন বিষয়গুলো আগে জানতে হবে?\n"
-        "  মার্কেট স্ট্রাকচার, ক্যান্ডেলস্টিক, সাপোর্ট-রেজিস্ট্যান্স এবং রিস্ক ম্যানেজমেন্ট।\n\n"
-        "• RSI এবং EMA-এর পার্থক্য কী?\n"
-        "  RSI মার্কেটের মোমেন্টাম/ওভারবট-ওভারসোল্ড অবস্থা বোঝায় আর EMA ট্রেন্ডের গতি ও দিক নির্দেশ করে।\n\n"
-        "• কোন টাইমফ্রেম কীভাবে বুঝতে হয়?\n"
-        "  বড় টাইমফ্রেম সামগ্রিক ট্রেন্ড বোঝায় এবং ছোট টাইমফ্রেম এন্ট্রি/এক্সিট পর্যবেক্ষণে সহায়ক।\n\n"
-        "• Demo Practice কেন গুরুত্বপূর্ণ?\n"
-        "  আসল পুঁজি ঝুঁকিতে না ফেলে কৌশল ও সাইকোলজি যাচাই করার জন্য ডেমো অপরিহার্য।\n\n"
-        "• মার্কেটে কখন ট্রেড না করাই ভালো?\n"
-        "  অতিরিক্ত অস্থিরতা, অস্পষ্ট চার্ট বা আবেগতাড়িত অবস্থায় ট্রেড থেকে বিরত থাকা ভালো।\n\n"
-        f"• সাপোর্ট পেতে কী করতে হবে?\n"
-        f"  আমাদের সাপোর্ট আইডি {SUPPORT_ID} অথবা বটের AI সাপোর্টে মেসেজ পাঠান।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME} • Learn With Knowledge"
+        "📌 সাধারণ প্রশ্নোত্তর (FAQ)\n\n"
+        "• VIP পেতে কী করতে হবে?\n"
+        "  আমাদের লিংক থেকে অ্যাকাউন্ট খুলে মিনিমাম $20 ডিপোজিট করে ট্রেডার আইডি পাঠাতে হবে।\n"
+        "• প্রোমো কোড কী?\n"
+        f"  {PROMO_CODE} (মিনিমাম $30 ডিপোজিটে)।\n"
+        f"• সাপোর্ট আইডি: {SUPPORT_ID}"
     ),
     "risk_safety": (
         f"⚠️ {BRAND_NAME}\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
-        "🛡️ RISK & SAFETY (ঝুঁকি ও নিরাপত্তা)\n\n"
-        "• Binary Options-এর ঝুঁকি: উচ্চ ঝুঁকিপূর্ণ লেনদেন হওয়ায় দ্রুত ক্ষতি হতে পারে।\n"
-        "• অর্থ হারানোর সম্ভাবনা: কোনো বিশ্লেষণ বা সিগন্যাল শতভাগ লাভের নিশ্চয়তা দেয় না।\n"
-        "• Demo Account-এর গুরুত্ব: আগে ডেমোতে পর্যাপ্ত অনুশীলন করুন।\n"
-        "• অতিরিক্ত ঝুঁকি নেওয়ার বিপদ: বড় অ্যামাউন্ট বা ওভার-ট্রেডিং অ্যাকাউন্টের জন্য বিপজ্জনক।\n"
-        "• ভুয়া সিগন্যাল ও প্রতারণা থেকে সতর্কতা: অচেনা বা সন্দেহজনক কারও প্রলোভনে পা দেবেন না।\n"
-        f"• আর্থিক সিদ্ধান্তের সতর্কতা: যেকোনো সিদ্ধান্ত নিজের দায়িত্বে ও {BRAND_NAME} সাপোর্ট {SUPPORT_ID} যাচাই করে নিন।\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👑 {BRAND_NAME} • Learn With Knowledge"
+        "🛡️ RISK & SAFETY\n\n"
+        "• ট্রেডিংয়ে লাভ ও ক্ষতির ঝুঁকি উভয়ই থাকে।\n"
+        "• কোনো সিগন্যাল বা অ্যানালাইসিস শতভাগ লাভের নিশ্চয়তা দেয় না।\n"
+        "• আগে ডেমোতে অনুশীলন করুন এবং মানি ম্যানেজমেন্ট মেনে চলুন।"
     ),
     "ai_support": (
         f"💬 {BRAND_NAME} AI সাপোর্ট চালু আছে!\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
-        f"আপনার মনে যা প্রশ্ন আছে সরাসরি নিচে লিখে পাঠান—ট্রেডিং শিক্ষা, মার্কেট বিশ্লেষণ, VIP ACCESS বা যেকোনো বিষয়ে {BRAND_NAME} AI সাপোর্ট আপনাকে সাহায্য করবে।"
+        f"আপনার মনে যা প্রশ্ন আছে সরাসরি নিচে লিখে পাঠান—VIP ACCESS, অ্যাকাউন্ট বা ট্রেডিং বিষয়ে {BRAND_NAME} AI সাপোর্ট সাহায্য করবে।"
     ),
 }
 
 SYSTEM_INSTRUCTION = (
     f"তুমি '{BRAND_NAME}' (@{BOT_USERNAME})-এর অফিসিয়াল AI সাপোর্ট বট। "
-    f"সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, ভদ্র ও সহায়ক ভাষায় উত্তর দেবে। "
-    f"সাপোর্ট আইডি: {SUPPORT_ID}, পাবলিক চ্যানেল: {PUBLIC_CHANNEL_LINK}, "
-    f"BD অ্যাকাউন্ট লিংক: {BD_ACCOUNT_LINK}, Worldwide লিংক: {WORLDWIDE_ACCOUNT_LINK}, "
-    f"VIP নিয়ম: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই FREE VIP ACCESS পাওয়া যায়। "
+    f"সবসময় '{BRAND_NAME}'-এর নামেই কথা বলবে, ভদ্র ও সহায়ক ভাষায় বাংলায় উত্তর দেবে। "
+    f"ওনার/সাপোর্ট আইডি: {SUPPORT_ID}, পাবলিক চ্যানেল: {PUBLIC_CHANNEL_LINK}, "
+    f"প্রাইভেট VIP চ্যানেল: {PRIVATE_VIP_CHANNEL_LINK}, "
+    f"BD লিংক: {BD_ACCOUNT_LINK}, Worldwide লিংক: {WORLDWIDE_ACCOUNT_LINK}। "
+    f"VIP নিয়ম: আমাদের লিংক থেকে অ্যাকাউন্ট খুলে মিনিমাম $20 ডিপোজিট করলে FREE VIP ACCESS পাওয়া যায়; "
+    f"প্রোমো কোড '{PROMO_CODE}' (মিনিমাম $30 ডিপোজিটে)। "
     f"কোনো নিশ্চিত লাভের গ্যারান্টি দেবে না এবং প্রয়োজনে {SUPPORT_ID} উল্লেখ করবে।"
 )
 
 # =====================================================================
-# ২. Flask ওয়েব সার্ভার (UptimeRobot / Cron-job পিংয়ের জন্য /health)
+# ৩. Flask ওয়েব সার্ভার
 # =====================================================================
 web_app = Flask(__name__)
 
@@ -386,14 +243,14 @@ def run_web_server() -> None:
 
 
 # =====================================================================
-# ৩. Gemini AI রেসপন্স ফাংশন
+# ৪. Gemini AI রেসপন্স ফাংশন
 # =====================================================================
 def generate_ai_reply(prompt_text: str) -> str:
     if not GEMINI_API_KEY:
         return (
             f"💙 {BRAND_NAME} সাপোর্ট বটে আপনাকে স্বাগতম!\n\n"
-            f"📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
-            f"সাপোর্টের জন্য যোগাযোগ করুন: {SUPPORT_ID}"
+            "📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে মিনিমাম $20 ডিপোজিট করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
+            f"ওনার/সাপোর্টে যোগাযোগ করুন: {SUPPORT_ID}"
         )
 
     url = (
@@ -424,17 +281,21 @@ def generate_ai_reply(prompt_text: str) -> str:
         logging.error(f"[GEMINI API ERROR] {e}")
         return (
             f"💙 {BRAND_NAME} সাপোর্ট বটে আপনাকে স্বাগতম!\n\n"
-            f"📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে ANY AMOUNT DEPOSIT করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
-            f"সাপোর্টের জন্য যোগাযোগ করুন: {SUPPORT_ID}"
+            "📌 আমাদের লিংক থেকে অ্যাকাউন্ট খুলে মিনিমাম $20 ডিপোজিট করলেই পাচ্ছেন FREE VIP ACCESS ✅\n"
+            f"ওনার/সাপোর্টে যোগাযোগ করুন: {SUPPORT_ID}"
         )
 
 
 # =====================================================================
-# ৪. বাটন মেনু ও মেসেজ হ্যান্ডলার
+# ৫. বাটন মেনু ও মেসেজ হ্যান্ডলার
 # =====================================================================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [InlineKeyboardButton("💎 VIP ACCESS", callback_data="vip_access")],
+        [
+            InlineKeyboardButton("🎬 অ্যাকাউন্ট ভিডিও গাইড", callback_data="send_video"),
+            InlineKeyboardButton("🆔 ট্রেডার আইডি সেন্ড", callback_data="send_uid"),
+        ],
         [
             InlineKeyboardButton("👑 About Community", callback_data="about_community"),
             InlineKeyboardButton("📚 Trading Guide", callback_data="trading_guide"),
@@ -445,7 +306,7 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("📜 Community Rules", callback_data="community_rules"),
-            InlineKeyboardButton("🎧 Contact Support", callback_data="contact_support"),
+            InlineKeyboardButton("📞 ওনারের সাথে কন্টাক্ট", url=OWNER_CONTACT_URL),
         ],
         [
             InlineKeyboardButton("❓ FAQ", callback_data="faq"),
@@ -457,8 +318,27 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("🇧🇩 BD Link", url=BD_ACCOUNT_LINK),
-            InlineKeyboardButton("🌎 Worldwide", url=WORLDWIDE_ACCOUNT_LINK),
+            InlineKeyboardButton("🌐 Worldwide", url=WORLDWIDE_ACCOUNT_LINK),
         ],
+    ]
+    return InlineKeyboardMarkup(keyboard)
+
+
+def vip_keyboard() -> InlineKeyboardMarkup:
+    keyboard = [
+        [
+            InlineKeyboardButton("🎬 ভিডিও গাইড দেখুন", callback_data="send_video"),
+            InlineKeyboardButton("🆔 ট্রেডার আইডি সেন্ড", callback_data="send_uid"),
+        ],
+        [
+            InlineKeyboardButton("🇧🇩 BD Account", url=BD_ACCOUNT_LINK),
+            InlineKeyboardButton("🌐 Worldwide", url=WORLDWIDE_ACCOUNT_LINK),
+        ],
+        [
+            InlineKeyboardButton("🔒 Private VIP Channel", url=PRIVATE_VIP_CHANNEL_LINK),
+            InlineKeyboardButton("📞 ওনারের সাথে কন্টাক্ট", url=OWNER_CONTACT_URL),
+        ],
+        [InlineKeyboardButton("⬅️ Back to Main Menu", callback_data="main_menu")],
     ]
     return InlineKeyboardMarkup(keyboard)
 
@@ -467,26 +347,43 @@ def section_keyboard() -> InlineKeyboardMarkup:
     keyboard = [
         [InlineKeyboardButton("💎 VIP ACCESS", callback_data="vip_access")],
         [
-            InlineKeyboardButton("🎧 Contact Support", callback_data="contact_support"),
-            InlineKeyboardButton("💬 AI সাপোর্ট", callback_data="ai_support"),
+            InlineKeyboardButton("🆔 ট্রেডার আইডি সেন্ড", callback_data="send_uid"),
+            InlineKeyboardButton("📞 ওনারের সাথে কন্টাক্ট", url=OWNER_CONTACT_URL),
         ],
         [InlineKeyboardButton("⬅️ Back to Main Menu", callback_data="main_menu")],
     ]
     return InlineKeyboardMarkup(keyboard)
 
 
-async def replace_message_with_view(
+async def send_or_edit_view(
     query,
     context: ContextTypes.DEFAULT_TYPE,
     text: str,
     reply_markup: InlineKeyboardMarkup,
+    photo_url: str | None = None,
 ) -> None:
     try:
         await query.answer()
     except Exception:
         pass
 
-    if query.message:
+    chat_id = query.message.chat.id if query.message else None
+    if not chat_id:
+        return
+
+    if photo_url:
+        try:
+            await context.bot.send_photo(
+                chat_id=chat_id,
+                photo=photo_url,
+                caption=text,
+                reply_markup=reply_markup,
+            )
+            return
+        except Exception as e:
+            logging.warning(f"[PHOTO SEND WARNING] {e}")
+
+    if query.message and not query.message.photo:
         try:
             await query.message.edit_text(
                 text=text,
@@ -497,24 +394,127 @@ async def replace_message_with_view(
         except Exception:
             pass
 
-    chat_id = query.message.chat.id if query.message else None
-    if chat_id:
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=text,
+        reply_markup=reply_markup,
+        disable_web_page_preview=True,
+    )
+
+
+async def send_tutorial_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat_id = update.effective_chat.id if update.effective_chat else None
+    if not chat_id:
+        return
+
+    try:
+        await context.bot.send_chat_action(chat_id=chat_id, action="upload_video")
+    except Exception:
+        pass
+
+    sent = False
+    if TUTORIAL_VIDEO_PATH and os.path.exists(TUTORIAL_VIDEO_PATH):
+        try:
+            with open(TUTORIAL_VIDEO_PATH, "rb") as video_file:
+                await context.bot.send_video(
+                    chat_id=chat_id,
+                    video=video_file,
+                    caption=TUTORIAL_VIDEO_CAPTION,
+                    reply_markup=vip_keyboard(),
+                )
+            sent = True
+        except Exception as e:
+            logging.error(f"[LOCAL VIDEO ERROR] {e}")
+
+    if not sent and TUTORIAL_VIDEO_URL:
+        try:
+            await context.bot.send_video(
+                chat_id=chat_id,
+                video=TUTORIAL_VIDEO_URL,
+                caption=TUTORIAL_VIDEO_CAPTION,
+                reply_markup=vip_keyboard(),
+            )
+            sent = True
+        except Exception as e:
+            logging.error(f"[URL VIDEO ERROR] {e}")
+
+    if not sent:
         await context.bot.send_message(
             chat_id=chat_id,
-            text=text,
-            reply_markup=reply_markup,
+            text=(
+                f"{TUTORIAL_VIDEO_CAPTION}\n\n"
+                f"⚠️ সার্ভার ফোল্ডারে '{TUTORIAL_VIDEO_PATH}' ফাইলটি না পাওয়া গেলে GitHub রিপোজিটরিতে "
+                f"`{TUTORIAL_VIDEO_PATH}` যুক্ত করুন অথবা `TUTORIAL_VIDEO_URL` সেট করুন।"
+            ),
+            reply_markup=vip_keyboard(),
             disable_web_page_preview=True,
         )
 
 
+def verify_trader_id_submission(raw_text: str) -> tuple[bool, str, str]:
+    """
+    ইউজার যে ট্রেডার আইডি/মেসেজ পাঠাবে তা যাচাই করে।
+    সাধারণত বৈধ UID ৫-১২ সংখ্যার হয়ে থাকে।
+    """
+    digits_match = re.search(r"\b\d{5,12}\b", raw_text)
+    balance_match = re.search(r"\$?\s*(\d+(?:\.\d{1,2})?)", raw_text.replace(digits_match.group(0), "") if digits_match else raw_text)
+
+    if not digits_match:
+        return (
+            False,
+            "",
+            (
+                f"⚠️ **সতর্কতা:** বৈধ ট্রেডার আইডি পাওয়া যায়নি অথবা আপনার অ্যাকাউন্ট আমাদের অফিসিয়াল লিংক (`lid={AFFILIATE_LID}`) থেকে ক্রিয়েট করা নয়!\n\n"
+                f"• অনুগ্রহ করে আমাদের দেওয়া লিংক থেকে অ্যাকাউন্ট খুলে সঠিক **Trader ID (৫-১২ সংখ্যার আইডি)** পাঠান।\n"
+                f"• কোনো সমস্যা হলে সরাসরি ওনার/সাপোর্ট {SUPPORT_ID}-এ যোগাযোগ করুন।"
+            ),
+        )
+
+    uid = digits_match.group(0)
+    balance_info = f"${balance_match.group(1)}" if balance_match else "যাচাইাধীন (সিস্টেম/সাপোর্ট অনুযায়ী)"
+
+    return (
+        True,
+        uid,
+        (
+            f"✅ **সাকসেসফুল! আপনার ট্রেডার আইডি যাচাইয়ের জন্য গৃহীত হয়েছে।**\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 **Trader ID:** `{uid}`\n"
+            f"💰 **বর্তমান ব্যালেন্স স্ট্যাটাস:** {balance_info}\n"
+            f"🔗 **রেফারেল কোড:** `lid={AFFILIATE_LID}`\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            f"🎉 আপনি আমাদের রেফারেল শর্ত পূরণ করলে প্রাইভেট VIP এক্সেস পাবেন।\n"
+            f"🔥 Private VIP Channel: {PRIVATE_VIP_CHANNEL_LINK}\n"
+            f"📞 আরও দ্রুত কনফার্মেশন বা ওনারের সাথে কথা বলতে যোগাযোগ করুন: {SUPPORT_ID}"
+        ),
+    )
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message:
+    if not update.message or not update.effective_chat:
         return
+    context.user_data["awaiting_uid"] = False
+    chat_id = update.effective_chat.id
+
     await update.message.reply_text(
-        START_MESSAGE_TEXT,
-        reply_markup=main_menu_keyboard(),
+        PRIME_INTRO_TEXT,
         disable_web_page_preview=True,
     )
+
+    try:
+        await context.bot.send_photo(
+            chat_id=chat_id,
+            photo=BANNER_IMAGE_URL,
+            caption=START_CHART_TEXT,
+            reply_markup=main_menu_keyboard(),
+        )
+    except Exception as e:
+        logging.warning(f"[START PHOTO WARNING] {e}")
+        await update.message.reply_text(
+            START_CHART_TEXT,
+            reply_markup=main_menu_keyboard(),
+            disable_web_page_preview=True,
+        )
 
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -523,21 +523,43 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
 
     data = query.data or "main_menu"
+
     if data == "main_menu":
-        await replace_message_with_view(
-            query, context, START_MESSAGE_TEXT, main_menu_keyboard()
+        context.user_data["awaiting_uid"] = False
+        await send_or_edit_view(
+            query,
+            context,
+            START_CHART_TEXT,
+            main_menu_keyboard(),
+            photo_url=BANNER_IMAGE_URL,
         )
     elif data == "vip_access":
-        await replace_message_with_view(
-            query, context, VIP_ACCESS_CHART_TEXT, section_keyboard()
+        context.user_data["awaiting_uid"] = False
+        await send_or_edit_view(
+            query, context, VIP_ACCESS_CHART_TEXT, vip_keyboard()
         )
+    elif data == "send_video":
+        try:
+            await query.answer("ভিডিও গাইড পাঠানো হচ্ছে...")
+        except Exception:
+            pass
+        await send_tutorial_video(update, context)
+    elif data == "send_uid":
+        context.user_data["awaiting_uid"] = True
+        await send_or_edit_view(query, context, UID_PROMPT_TEXT, vip_keyboard())
     elif data in SECTIONS_TEXT:
-        await replace_message_with_view(
+        context.user_data["awaiting_uid"] = False
+        await send_or_edit_view(
             query, context, SECTIONS_TEXT[data], section_keyboard()
         )
     else:
-        await replace_message_with_view(
-            query, context, START_MESSAGE_TEXT, main_menu_keyboard()
+        context.user_data["awaiting_uid"] = False
+        await send_or_edit_view(
+            query,
+            context,
+            START_CHART_TEXT,
+            main_menu_keyboard(),
+            photo_url=BANNER_IMAGE_URL,
         )
 
 
@@ -547,6 +569,19 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     user_text = update.message.text.strip()
     chat_id = update.effective_chat.id
+
+    if context.user_data.get("awaiting_uid"):
+        context.user_data["awaiting_uid"] = False
+        is_valid, uid, result_text = verify_trader_id_submission(user_text)
+        if is_valid:
+            logging.info(f"[UID SUBMITTED] chat_id={chat_id}, uid={uid}, raw={user_text}")
+        await update.message.reply_text(
+            result_text,
+            reply_markup=vip_keyboard(),
+            parse_mode="Markdown",
+            disable_web_page_preview=True,
+        )
+        return
 
     try:
         await context.bot.send_chat_action(chat_id=chat_id, action="typing")
